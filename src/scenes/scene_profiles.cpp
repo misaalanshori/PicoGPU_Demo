@@ -109,11 +109,16 @@ static void init_profile(const ProfileInfo &p) {
 
 // =============================================================================
 void scene_profiles_update(void) {
-    // Advance profile every 1.5 seconds
+    // Advance profile every 4500ms:
+    //   ~2000ms for monitor to resync after DVI restarts on SYSTEM_CONFIG
+    //   ~2500ms of actual visible display time per profile
     uint32_t elapsed = millis() - g_entry_ms;
     int total_profiles = 4 + ((g_caps & GPU_CAP_RGB565) ? 2 : 0);
-    int desired_pidx = (int)(elapsed / 1500) % total_profiles;
+    int desired_pidx = (int)(elapsed / 4500) % total_profiles;
 
+    // Each profile gets 4500ms:
+    //   ~2000ms monitor resync after DVI restart from SYSTEM_CONFIG
+    //   ~2500ms visible display time
     if (desired_pidx != g_pidx) {
         g_pidx = desired_pidx;
         if (g_pidx < 4) {

@@ -47,8 +47,10 @@ static const Scene k_scenes[DEMO_SCENE_COUNT] = {
     // Scene 0 — Boot: longer duration so splash is readable
     { "Boot Sequence",        SCENE_SHORT_DURATION_MS,
       scene_boot_init,        scene_boot_update,        scene_boot_exit        },
-    // Scene 1 — Profile Parade: long — 1.5s per profile × 6 profiles
-    { "Profile Parade",       SCENE_LONG_DURATION_MS + 2000,
+    // Scene 1 — Profile Parade: 4.5s per profile × up to 6 profiles = ~27s needed.
+    // Each profile switch kills DVI briefly — monitor needs ~2s to resync before the
+    // image appears, then ~2.5s of visible time. 30s gives full coverage + headroom.
+    { "Profile Parade",       30000u,
       scene_profiles_init,    scene_profiles_update,    scene_profiles_exit    },
     // Scene 2 — Dithering
     { "Dither Showcase",      SCENE_DEFAULT_DURATION_MS,
