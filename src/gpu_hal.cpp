@@ -1,0 +1,107 @@
+// gpu_hal.cpp — ESP32-S3 Arduino SPI HAL for PicoGPU host SDK
+// Implements the 6 gpu_hal_* functions declared in gpu_driver.h,
+// plus helper functions declared in gpu_hal.h.
+
+#include <Arduino.h>
+#include <SPI.h>
+#include "gpu_hal.h"
+#include "demo_config.h"
+
+// sdk header (C linkage for the extern declarations)
+extern "C" {
+#include "gpu_driver.h"
+}
+
+// =============================================================================
+// Internal state
+// =============================================================================
+
+static SPIClass *g_spi = nullptr;
+static SPISettings g_spi_settings(GPU_SPI_FREQ_HZ, MSBFIRST, GPU_SPI_MODE);
+
+// =============================================================================
+// Public: gpu_hal_init()
+// =============================================================================
+
+void gpu_hal_init(void) {
+    // Configure control GPIO directions
+    pinMode(GPU_PIN_CS,    OUTPUT);
+    pinMode(GPU_PIN_DC,    OUTPUT);
+    pinMode(GPU_PIN_RESET, OUTPUT);
+    pinMode(GPU_PIN_BUSY,  INPUT);
+    pinMode(GPU_PIN_TE,    INPUT);
+
+    // Safe idle states
+    digitalWrite(GPU_PIN_CS,    HIGH);
+    digitalWrite(GPU_PIN_DC,    HIGH);
+    digitalWrite(GPU_PIN_RESET, HIGH);
+
+    // Initialise FSPI on the dedicated pins
+    g_spi = new SPIClass(FSPI);
+    g_spi->begin(GPU_PIN_SCK, GPU_PIN_MISO, GPU_PIN_MOSI, /*ss=*/-1);
+}
+
+// =============================================================================
+// Public: gpu_hal_hardware_reset()
+// =============================================================================
+
+void gpu_hal_hardware_reset(void) {
+    digitalWrite(GPU_PIN_RESET, LOW);
+    delayMicroseconds(10);
+    digitalWrite(GPU_PIN_RESET, HIGH);
+}
+
+// =============================================================================
+// Public: TE pin helpers
+// =============================================================================
+
+bool gpu_hal_te_high(void) {
+    return digitalRead(GPU_PIN_TE) == HIGH;
+}
+
+void gpu_hal_attach_te_interrupt(void (*handler)(void)) {
+    attachInterrupt(digitalPinToInterrupt(GPU_PIN_TE), handler, RISING);
+}
+
+void gpu_hal_detach_te_interrupt(void) {
+    detachInterrupt(digitalPinToInterrupt(GPU_PIN_TE));
+}
+
+// =============================================================================
+// gpu_hal_* — SDK required functions (extern "C" linkage)
+// =============================================================================
+
+extern "C" void gpu_hal_spi_write(const uint8_t *data, uint32_t len) {
+    // D/C is already set by the caller (gpu_send_command sets it HIGH for payload)
+    // We just stream the bytes.
+    g_spi->beginTransaction(g_spi_settings);
+    g_spi->transferBytes(data, nullptr, len);
+    g_spi->endTransaction();
+}
+
+extern "C" void gpu_hal_spi_read(uint8_t *buf, uint32_t len) {
+    // Clock dummy 0x00 bytes on MOSI while capturing MISO.
+    g_spi->beginTransaction(g_spi_settings);
+    for (uint32_t i = 0; i < len; i++) {
+        buf[i] = (uint8_t)g_spi->transfer(0x00);
+    }
+    g_spi->endTransaction();
+}
+
+extern "C" void gpu_hal_cs_assert(void) {
+    // D/C LOW signals start of command (sync + opcode bytes).
+    // The SDK controls D/C through its own write calls; we just assert CS.
+    digitalWrite(GPU_PIN_CS, LOW);
+}
+
+extern "C" void gpu_hal_cs_deassert(void) {
+    digitalWrite(GPU_PIN_CS, HIGH);
+}
+
+extern "C" bool gpu_hal_busy(void) {
+    return digitalRead(GPU_PIN_BUSY) == HIGH;
+}
+
+extern "C" void gpu_hal_delay_us(uint32_t us) {
+    delayMicroseconds(us);
+}

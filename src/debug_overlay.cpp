@@ -1,0 +1,132 @@
+// debug_overlay.cpp — Live GPU telemetry overlay implementation.
+
+#include "debug_overlay.h"
+#include "demo_config.h"
+#include "color_utils.h"
+#include <Arduino.h>
+#include <stdio.h>
+#include <stdarg.h>
+
+extern "C" {
+#include "gpu_driver.h"
+}
+
+// =============================================================================
+// Exported telemetry state
+// =============================================================================
+uint16_t dbg_render_ms     = 0;
+uint8_t  dbg_ring_peak_pct = 0;
+uint8_t  dbg_missed_frames = 0;
+uint32_t dbg_frame_count   = 0;
+uint32_t dbg_vram_used     = 0;
+uint32_t dbg_vram_free     = 0;
+uint8_t  dbg_error_count   = 0;
+uint8_t  dbg_last_error    = 0;
+
+static const char *error_name(uint8_t err) {
+    switch (err) {
+        case 0x00: return "OK";
+        case 0x01: return "UNKNOWN_OP";
+        case 0x02: return "CRC_FAIL";
+        case 0x03: return "INV_PARAM";
+        case 0x04: return "VRAM_FULL";
+        case 0x05: return "NOT_INIT";
+        case 0x06: return "VM_UNAVAIL";
+        case 0x07: return "OOM";
+        case 0x08: return "FT_UNAVAIL";
+        case 0x09: return "CLIP_OVF";
+        case 0x0A: return "CLIP_UDF";
+        case 0x0B: return "VRAM_NFD";
+        case 0x0C: return "DL_ACTIVE";
+        case 0x0D: return "NO_DL";
+        case 0x0E: return "VM_FAULT";
+        case 0x0F: return "BUSY";
+        case 0x10: return "FRAME_!OPEN";
+        case 0xFF: return "INTERNAL";
+        default:   return "???";
+    }
+}
+
+// =============================================================================
+// debug_overlay_init
+// =============================================================================
+void debug_overlay_init(void) {
+    debug_log("[overlay] init OK");
+}
+
+// =============================================================================
+// debug_overlay_begin_frame
+// =============================================================================
+void debug_overlay_begin_frame(uint8_t scene_idx, uint8_t scene_total) {
+    // Read frame stats
+    gpu_get_frame_stats(&dbg_render_ms, &dbg_ring_peak_pct,
+                        &dbg_missed_frames, &dbg_frame_count);
+
+    // Read VRAM
+    dbg_vram_used = gpu_get_vram_used();
+    dbg_vram_free = gpu_get_vram_free();
+
+    // Drain events and count errors
+    gpu_event_record_t evts[16];
+    uint8_t n = gpu_get_events(evts, 16);
+    for (uint8_t i = 0; i < n; i++) {
+        if (evts[i].event_type == GPU_EVT_ERROR) {
+            dbg_error_count++;
+            dbg_last_error = (uint8_t)evts[i].payload;
+            debug_log("[GPU ERR] %s (0x%02X) in scene %u",
+                      error_name(dbg_last_error), dbg_last_error, scene_idx);
+        } else if (evts[i].event_type == GPU_EVT_VRAM_NEARLY_FULL) {
+            debug_log("[WARN] VRAM nearly full: %lu bytes free", (unsigned long)evts[i].payload);
+        } else if (evts[i].event_type == GPU_EVT_BUFFER_OVERFLOW) {
+            debug_log("[WARN] Event ring overflow: %lu dropped", (unsigned long)evts[i].payload);
+        }
+    }
+}
+
+// =============================================================================
+// debug_overlay_draw — status bar at the bottom of the screen
+// =============================================================================
+void debug_overlay_draw(void) {
+    const int16_t y = DISP_H - DISP_STATUS_BAR_H;
+
+    // Background bar — dark translucent strip
+    gpu_rect_filled(0, y, DISP_W, DISP_STATUS_BAR_H, COL_GRAY_DARK);
+
+    // Build the text string
+    char buf[80];
+    uint32_t vram_kb_used = dbg_vram_used / 1024;
+    uint32_t vram_kb_free = dbg_vram_free / 1024;
+    uint16_t fps = (dbg_render_ms > 0) ? (1000u / dbg_render_ms) : 0;
+
+    snprintf(buf, sizeof(buf),
+             "F:%lu FPS:%u RNG:%u%% VRAM:%luK/%luK ERR:%u",
+             (unsigned long)dbg_frame_count,
+             fps,
+             dbg_ring_peak_pct,
+             (unsigned long)vram_kb_used,
+             (unsigned long)(vram_kb_used + vram_kb_free),
+             dbg_error_count);
+
+    uint8_t text_col = (dbg_error_count > 0) ? COL_RED : COL_WHITE;
+    gpu_render_text(2, y + 2, 0, text_col, 1, buf);
+}
+
+// =============================================================================
+// debug_log
+// =============================================================================
+void debug_log(const char *fmt, ...) {
+    char buf[128];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    Serial.print("[DEMO] ");
+    Serial.println(buf);
+}
+
+// =============================================================================
+// debug_log_gpu_error
+// =============================================================================
+void debug_log_gpu_error(const char *context, uint8_t err) {
+    debug_log("%s → GPU status: %s (0x%02X)", context, error_name(err), err);
+}
