@@ -36,9 +36,8 @@ void scene_named_vram_init(void) {
     g_line_count = 0;
     g_results   = 0;
 
-    // Skip if feature not available
-    uint32_t caps = gpu_get_capabilities();
-    if (!(caps & GPU_CAP_NAMED_VRAM)) {
+    // Skip if feature not available (use boot-time cached value — no re-query)
+    if (!(g_boot_caps & GPU_CAP_NAMED_VRAM)) {
         snprintf(g_lines[g_line_count++], sizeof(g_lines[0]),
                  "[SKIP] NAMED_VRAM not in caps");
         debug_log("Named VRAM not in capabilities — skipping tests");

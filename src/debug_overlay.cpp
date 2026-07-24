@@ -69,6 +69,12 @@ void debug_overlay_begin_frame(uint8_t scene_idx, uint8_t scene_total) {
     // Drain events and count errors
     gpu_event_record_t evts[16];
     uint8_t n = gpu_get_events(evts, 16);
+
+    // Rate-limit overflow log: print at most once per second to avoid flooding serial.
+    static uint32_t s_last_overflow_log_ms = 0;
+    uint32_t now_ms = (uint32_t)millis();
+    uint32_t overflow_count = 0;
+
     for (uint8_t i = 0; i < n; i++) {
         if (evts[i].event_type == GPU_EVT_ERROR) {
             dbg_error_count++;
@@ -78,8 +84,16 @@ void debug_overlay_begin_frame(uint8_t scene_idx, uint8_t scene_total) {
         } else if (evts[i].event_type == GPU_EVT_VRAM_NEARLY_FULL) {
             debug_log("[WARN] VRAM nearly full: %lu bytes free", (unsigned long)evts[i].payload);
         } else if (evts[i].event_type == GPU_EVT_BUFFER_OVERFLOW) {
-            debug_log("[WARN] Event ring overflow: %lu dropped", (unsigned long)evts[i].payload);
+            overflow_count++;
         }
+        // GPU_EVT_FRAME_COMPLETE and other events are silently consumed
+    }
+
+    // Print overflow summary at most once per second
+    if (overflow_count > 0 && (now_ms - s_last_overflow_log_ms) >= 1000) {
+        debug_log("[WARN] Event ring overflowed (%lu overflow sentinels in last drain)",
+                  (unsigned long)overflow_count);
+        s_last_overflow_log_ms = now_ms;
     }
 }
 

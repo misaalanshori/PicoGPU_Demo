@@ -44,6 +44,21 @@
 #define DISP_DRAW_H  (DISP_H - DISP_STATUS_BAR_H)
 
 // =============================================================================
+// Cached GPU Capabilities (populated once in scene_boot_init, read-only after)
+// =============================================================================
+// All scenes MUST use g_boot_caps instead of calling gpu_get_capabilities()
+// themselves. Re-querying after profile switches is unreliable: each
+// video_output_stop()/start() cycle can leave stale bytes in the SPI MISO
+// pipeline, corrupting the next query response.
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern uint32_t g_boot_caps;
+#ifdef __cplusplus
+}
+#endif
+
+// =============================================================================
 // Debug
 // =============================================================================
 #define DEMO_SERIAL_BAUD   115200

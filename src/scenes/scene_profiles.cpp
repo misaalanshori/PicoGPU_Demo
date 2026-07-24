@@ -56,7 +56,7 @@ static uint32_t g_entry_ms = 0;
 // =============================================================================
 void scene_profiles_init(void) {
     debug_log("=== SCENE 1: PROFILE PARADE ===");
-    g_caps    = gpu_get_capabilities();
+    g_caps    = g_boot_caps;  // use cached value from boot — no re-query after profile switches
     g_pidx    = 0;
     g_entry_ms = millis();
 }

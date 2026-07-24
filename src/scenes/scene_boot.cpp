@@ -14,7 +14,10 @@ extern "C" {
 #include "gpu_driver.h"
 }
 
-static uint32_t g_caps = 0;
+// Global capabilities cache — populated ONCE at boot; shared with all scenes.
+// All other scenes must use g_boot_caps instead of re-querying the GPU.
+uint32_t g_boot_caps = 0;
+
 static uint8_t  g_ver_major = 0, g_ver_minor = 0;
 static uint16_t g_ver_patch = 0;
 static uint8_t  g_profile = 0;
@@ -47,18 +50,18 @@ void scene_boot_init(void) {
     g_profile = gpu_get_profile();
     debug_log("Profile before init: 0x%02X (expect 0xFF)", g_profile);
 
-    // --- Step 4: Get capabilities ---
-    g_caps = gpu_get_capabilities();
-    debug_log("Capabilities: 0x%08lX", (unsigned long)g_caps);
-    debug_log("  RP2350:          %s", (g_caps & GPU_CAP_RP2350)         ? "YES" : "no");
-    debug_log("  RGB565:          %s", (g_caps & GPU_CAP_RGB565)         ? "YES" : "no");
-    debug_log("  FPU_PRIMITIVES:  %s", (g_caps & GPU_CAP_FPU_PRIMITIVES) ? "YES" : "no");
-    debug_log("  DISPLAY_LIST:    %s", (g_caps & GPU_CAP_DISPLAY_LIST)   ? "YES" : "no");
-    debug_log("  NAMED_VRAM:      %s", (g_caps & GPU_CAP_NAMED_VRAM)     ? "YES" : "no");
-    debug_log("  DITHERING:       %s", (g_caps & GPU_CAP_DITHERING)      ? "YES" : "no");
-    debug_log("  EVENT_BUFFER:    %s", (g_caps & GPU_CAP_EVENT_BUFFER)   ? "YES" : "no");
-    debug_log("  FRAME_STATS:     %s", (g_caps & GPU_CAP_FRAME_STATS)    ? "YES" : "no");
-    debug_log("  PAWN_VM:         %s", (g_caps & GPU_CAP_PAWN_VM)        ? "YES" : "no");
+    // --- Step 4: Get capabilities (cached globally — all scenes use g_boot_caps) ---
+    g_boot_caps = gpu_get_capabilities();
+    debug_log("Capabilities: 0x%08lX", (unsigned long)g_boot_caps);
+    debug_log("  RP2350:          %s", (g_boot_caps & GPU_CAP_RP2350)         ? "YES" : "no");
+    debug_log("  RGB565:          %s", (g_boot_caps & GPU_CAP_RGB565)         ? "YES" : "no");
+    debug_log("  FPU_PRIMITIVES:  %s", (g_boot_caps & GPU_CAP_FPU_PRIMITIVES) ? "YES" : "no");
+    debug_log("  DISPLAY_LIST:    %s", (g_boot_caps & GPU_CAP_DISPLAY_LIST)   ? "YES" : "no");
+    debug_log("  NAMED_VRAM:      %s", (g_boot_caps & GPU_CAP_NAMED_VRAM)     ? "YES" : "no");
+    debug_log("  DITHERING:       %s", (g_boot_caps & GPU_CAP_DITHERING)      ? "YES" : "no");
+    debug_log("  EVENT_BUFFER:    %s", (g_boot_caps & GPU_CAP_EVENT_BUFFER)   ? "YES" : "no");
+    debug_log("  FRAME_STATS:     %s", (g_boot_caps & GPU_CAP_FRAME_STATS)    ? "YES" : "no");
+    debug_log("  PAWN_VM:         %s", (g_boot_caps & GPU_CAP_PAWN_VM)        ? "YES" : "no");
 
     // --- Step 5: Test VM state stubs (should return unavailable) ---
     {
@@ -150,7 +153,7 @@ static void draw_splash(void) {
         { GPU_CAP_PAWN_VM,       "Pawn VM"       },
     };
     for (int i = 0; i < 9; i++) {
-        bool present = (g_caps & cap_table[i].bit) != 0;
+        bool present = (g_boot_caps & cap_table[i].bit) != 0;
         uint8_t col = present ? COL_GREEN : COL_RED;
         snprintf(buf, sizeof(buf), "[%s] %s", present ? "OK" : "--", cap_table[i].name);
         gpu_render_text(20, cy, 0, col, 1, buf);

@@ -18,8 +18,7 @@ static bool g_has_fpu = false;
 
 void scene_fpu_init(void) {
     debug_log("=== SCENE 5: FPU PRIMITIVES ===");
-    uint32_t caps = gpu_get_capabilities();
-    g_has_fpu = (caps & GPU_CAP_FPU_PRIMITIVES) != 0;
+    g_has_fpu = (g_boot_caps & GPU_CAP_FPU_PRIMITIVES) != 0;  // cached at boot
     debug_log("FPU Primitives available: %s", g_has_fpu ? "YES" : "NO");
 }
 

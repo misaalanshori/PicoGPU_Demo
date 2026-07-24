@@ -40,8 +40,9 @@ void scene_display_list_init(void) {
     g_recorded    = false;
     g_status_count = 0;
 
-    uint32_t caps = gpu_get_capabilities();
-    if (!(caps & GPU_CAP_DISPLAY_LIST)) {
+    // Use boot-time cached capabilities — re-querying after profile switches is
+    // unreliable due to SPI MISO pipeline desync.
+    if (!(g_boot_caps & GPU_CAP_DISPLAY_LIST)) {
         snprintf(g_status_lines[g_status_count++], 48, "[SKIP] DL not in caps");
         debug_log("Display lists not in capabilities");
         return;
