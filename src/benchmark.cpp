@@ -39,6 +39,10 @@ static const Test k_tests[] = {
     { "scroll",             [] { gpu_scroll_screen(3, 5, GPU_SCROLL_CLAMP, A); } },
     { "scroll with wrap",   [] { gpu_scroll_screen(3, 5, GPU_SCROLL_WRAP, 0); } },
     { "replace color",      [] { gpu_replace_color(A, B); } },
+    { "copy with wrap",     [] { gpu_copy_region(0, 0, 200, 150, -50, 100, GPU_REGION_FLAGS_WRAP); } },
+    { "tile map",           [] { gpu_draw_tilemap(0, 4096, 16, 16, 40, 30, 3, 5); } },  // empty VRAM: all tiles black
+    { "circle, border 6",   [] { gpu_circle(W / 2, H / 2, 80, 6, A); } },
+    { "arc, border 6",      [] { gpu_arc(W / 2, H / 2, 80, 20, 300, 6, B); } },
 };
 
 // Send GET_STATUS and return when the GPU answers. The driver's own wait looks
