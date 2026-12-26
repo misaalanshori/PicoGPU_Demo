@@ -11,7 +11,7 @@ A full-featured demo application for the **PicoGPU** graphics coprocessor, runni
 | Host MCU | YD-ESP32-S3 (ESP32-S3-WROOM-1, 8 MB PSRAM, 16 MB Flash) |
 | GPU | RP2350 PicoGPU |
 | Framework | Arduino via PlatformIO |
-| SPI clock | 20 MHz |
+| SPI clock | 20 MHz (responses are read at 8 MHz) |
 
 ### ESP32-S3 ↔ RP2350
 
@@ -22,8 +22,8 @@ A full-featured demo application for the **PicoGPU** graphics coprocessor, runni
 | MISO  | GPIO13 | GP3 | GPU → Host | FSPI MISO — query responses only |
 | CS    | GPIO10 | GP1 | Host → GPU | FSPI CS0, software-controlled, active LOW |
 | D/C   | GPIO9  | GP4 | Host → GPU | LOW = command byte, HIGH = payload |
-| BUSY  | GPIO8  | GP5 | GPU → Host | HIGH when ring buffer ≥80% full or during init |
-| TE    | GPIO3  | GP6 | GPU → Host | Pulses HIGH during VBLANK |
+| BUSY  | GPIO8  | GP5 | GPU → Host | HIGH = do not start a transaction |
+| TE    | GPIO3  | GP6 | GPU → Host | HIGH for the whole VBLANK |
 | RESET | GPIO4  | GP7 | Host → GPU | Active LOW; returns GPU to UNINITIALIZED |
 
 > **Note:** GPIO35/36/37 are reserved for internal PSRAM/flash on the WROOM-1 module and must not be used.
@@ -150,7 +150,8 @@ All telemetry is also printed to the serial monitor. GPU errors are named (e.g. 
 
 ## Notes
 
-- **SPI speed** is set to 20 MHz (`demo_config.h`). Raise to 30 MHz after initial validation if needed.
+- **SPI speed** is set to 20 MHz (`demo_config.h`). Raise to 30 MHz after initial validation if needed; leave `GPU_SPI_READ_FREQ_HZ` at 8 MHz.
+- **Firmware 1.1.0 or newer** is required: the response format changed, so flash the GPU and this demo together.
 - **Profile 0x05 / 0x13** (640×360 double 8bpp, 640×360 single 16bpp) have very limited VRAM (~18 KB). Scene 1 accounts for this.
 - **FPU primitives** (Bézier, gradient, Gouraud) are guarded by `GPU_CAP_FPU_PRIMITIVES`. Scene 5 displays a clear message if the firmware was built without this feature.
 - **TE wiring** is required for Scene 16. If GPIO3 is not connected to GP6, the scene draws without sync after a 50 ms timeout and logs a warning.
