@@ -83,7 +83,33 @@ static void run_profile(uint8_t id, int16_t w, int16_t h) {
     }
 }
 
+// What the ESP32 itself needs, in ns per call. CS stays high and a RESET follows,
+// so the GPU does not mind.
+static void time_host(const char *name, void (*call)(void)) {
+    const int n = 1000;
+    const uint32_t t0 = micros();
+    for (int i = 0; i < n; i++) call();
+    debug_log("[HOST] %-18s %6lu ns", name, (unsigned long)(micros() - t0));
+}
+
+static uint8_t s_bytes[128];
+
+static void run_host(void) {
+    time_host("nothing",         [] { });
+    time_host("read a pin",      [] { gpu_hal_busy(); });
+    time_host("write a pin",     [] { digitalWrite(GPU_PIN_DC, HIGH); });
+    time_host("delay 2 us",      [] { gpu_hal_delay_us(2); });
+    time_host("write 1 byte",    [] { gpu_hal_spi_write(s_bytes, 1); });
+    time_host("write 13 bytes",  [] { gpu_hal_spi_write(s_bytes, 13); });
+    time_host("write 64 bytes",  [] { gpu_hal_spi_write(s_bytes, 64); });
+    time_host("write 128 bytes", [] { gpu_hal_spi_write(s_bytes, 128); });
+    time_host("read 1 byte",     [] { gpu_hal_spi_read(s_bytes, 1); });
+    time_host("read 5 bytes",    [] { gpu_hal_spi_read(s_bytes, 5); });
+    time_host("write 1, read 1", [] { gpu_hal_spi_write(s_bytes, 1); gpu_hal_spi_read(s_bytes, 1); });
+}
+
 void benchmark_run(void) {
+    run_host();
     gpu_hal_hardware_reset();
     gpu_wait_ready(5000);
     run_profile(GPU_PROFILE_320x240_DOUBLE, 320, 240);
