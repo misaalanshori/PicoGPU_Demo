@@ -103,11 +103,13 @@ void debug_overlay_begin_frame(uint8_t scene_idx, uint8_t scene_total) {
 static int16_t s_disp_w   = DISP_W;
 static int16_t s_disp_h   = DISP_H;
 static bool    s_disp_565 = false;
+static bool    s_still    = false;
 
-void debug_overlay_set_display(int16_t w, int16_t h, bool rgb565_mode) {
+void debug_overlay_set_display(int16_t w, int16_t h, bool rgb565_mode, bool still_picture) {
     s_disp_w   = w;
     s_disp_h   = h;
     s_disp_565 = rgb565_mode;
+    s_still    = still_picture;
 }
 
 // Overlay colours are RGB332 constants; widen them for 16bpp profiles.
@@ -118,6 +120,15 @@ static uint16_t overlay_color(uint8_t c) {
 }
 
 void debug_overlay_draw(void) {
+    // Two frames in a row, one for each buffer
+    static uint32_t s_last_ms = 0;
+    static int      s_frames = 0;
+    if (s_still && ++s_frames > 2) {
+        if (millis() - s_last_ms < 500) return;
+        s_frames = 1;
+    }
+    if (s_frames < 2) s_last_ms = millis();
+
     const int16_t y = s_disp_h - DISP_STATUS_BAR_H;
 
     // Background bar — dark translucent strip

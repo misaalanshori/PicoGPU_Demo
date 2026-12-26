@@ -9,7 +9,9 @@ void debug_overlay_init(void);
 
 // Tell the overlay the size and depth of the active profile, so the status bar
 // lands on the bottom edge. Call after every profile switch.
-void debug_overlay_set_display(int16_t w, int16_t h, bool rgb565_mode);
+// still_picture: the scene does not redraw the screen. The bar then changes only
+// twice a second, because single-buffered profiles show it being redrawn.
+void debug_overlay_set_display(int16_t w, int16_t h, bool rgb565_mode, bool still_picture = false);
 
 // Call at the start of each frame (reads frame stats + events + VRAM).
 // scene_idx: current scene (0-based), scene_total: total scenes.
