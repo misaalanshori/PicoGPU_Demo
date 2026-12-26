@@ -35,32 +35,35 @@ static void status(bool ok, const char *msg) {
     debug_log("[DL] %s: %s", ok ? "PASS" : "FAIL", msg);
 }
 
+// Reserve VRAM by uploading zeroes (the upload moves the bump pointer).
+static uint32_t reserve_vram(uint32_t bytes) {
+    static const uint8_t z[128] = {};
+    const uint32_t base = gpu_get_vram_used();
+    for (uint32_t done = 0; done < bytes; done += sizeof(z)) {
+        const uint32_t n = bytes - done < sizeof(z) ? bytes - done : sizeof(z);
+        gpu_upload_vram(base + done, GPU_BLIT_RAW, z, n);
+    }
+    return base;
+}
+
 void scene_display_list_init(void) {
     debug_log("=== SCENE 14: DISPLAY LISTS ===");
     g_recorded    = false;
     g_status_count = 0;
 
-    // Use boot-time cached capabilities — re-querying after profile switches is
-    // unreliable due to SPI MISO pipeline desync.
     if (!(g_boot_caps & GPU_CAP_DISPLAY_LIST)) {
         snprintf(g_status_lines[g_status_count++], 48, "[SKIP] DL not in caps");
         debug_log("Display lists not in capabilities");
         return;
     }
 
-    // Allocate VRAM for each display list
-    g_dl2_vram = gpu_get_vram_used();
-    // Reserve ~512B by uploading zeroes (bump pointer)
-    {   static const uint8_t z[128]={};
-        for(int i=0;i<4;i++) gpu_upload_vram(g_dl2_vram+i*128, GPU_BLIT_RAW, z, 128); }
-
-    g_dl1_vram = gpu_get_vram_used();
-    {   static const uint8_t z[128]={};
-        for(int i=0;i<8;i++) gpu_upload_vram(g_dl1_vram+i*128, GPU_BLIT_RAW, z, 128); }
-
-    g_dl0_vram = gpu_get_vram_used();
-    {   static const uint8_t z[128]={};
-        for(int i=0;i<16;i++) gpu_upload_vram(g_dl0_vram+i*128, GPU_BLIT_RAW, z, 128); }
+    // Allocate VRAM for each display list. A list needs its body plus an 8-byte
+    // header and a 2-byte checksum. The error tests below record into their own
+    // scratch area so they cannot overwrite a list that is replayed later.
+    g_dl2_vram = reserve_vram(512 + 16);
+    g_dl1_vram = reserve_vram(1024 + 16);
+    g_dl0_vram = reserve_vram(2048 + 16);
+    const uint32_t scratch = reserve_vram(128);
 
     // ---- Record DL slot 2 (icon row — innermost) ----
     gpu_begin_display_list(2, g_dl2_vram, 512);
@@ -91,14 +94,14 @@ void scene_display_list_init(void) {
     status(gpu_get_status() == GPU_ERR_OK, "Record DL slot 0 (3-deep nest)");
 
     // ---- Test: BEGIN while already active → ERR_DISPLAY_LIST_ACTIVE ----
-    gpu_begin_display_list(3, g_dl0_vram, 64);
-    gpu_begin_display_list(3, g_dl0_vram, 64);  // should fail
+    gpu_begin_display_list(3, scratch, 64);
+    gpu_begin_display_list(3, scratch, 64);  // should fail
     uint8_t st = gpu_get_status();
     status(st == GPU_ERR_DISPLAY_LIST_ACTIVE, "Double-BEGIN -> ERR_DL_ACTIVE");
     gpu_end_display_list(); // close the active one
 
     // ---- Test: BLIT_SPRITE during recording → ERR_FEATURE_UNAVAILABLE ----
-    gpu_begin_display_list(3, g_dl0_vram + 1024, 64);
+    gpu_begin_display_list(3, scratch, 64);
     static const uint8_t dummy[4] = {0,0,0,0};
     gpu_blit_sprite(0, 0, 2, 2, GPU_BLIT_RAW, dummy, 4);
     st = gpu_get_status();
