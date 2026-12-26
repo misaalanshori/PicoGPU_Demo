@@ -41,6 +41,19 @@ static const Test k_tests[] = {
     { "replace color",      [] { gpu_replace_color(A, B); } },
 };
 
+// Send GET_STATUS and return when the GPU answers. The driver's own wait looks
+// at BUSY only every 50 us after a while.
+static uint32_t answered(void) {
+    gpu_send_command(GPU_OP_GET_STATUS, NULL, 0);
+    while (gpu_hal_busy()) { }
+    const uint32_t t = micros();
+    uint8_t response[5];
+    gpu_hal_cs_assert();
+    gpu_hal_spi_read(response, sizeof(response));
+    gpu_hal_cs_deassert();
+    return t;
+}
+
 static void run_profile(uint8_t id, int16_t w, int16_t h) {
     gpu_system_config(id, GPU_RESERVE_VM_NO);
     W = w;
@@ -59,8 +72,7 @@ static void run_profile(uint8_t id, int16_t w, int16_t h) {
             delayMicroseconds(300 + (i * 1117) % 2000);
             const uint32_t t0 = micros();
             t.draw();
-            gpu_get_status();
-            const uint32_t d = micros() - t0;
+            const uint32_t d = answered() - t0;
             int k = i;
             for (; k > 0 && us[k - 1] > d; k--) us[k] = us[k - 1];
             us[k] = d;
