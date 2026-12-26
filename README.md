@@ -150,7 +150,7 @@ All telemetry is also printed to the serial monitor. GPU errors are named (e.g. 
 
 ## Notes
 
-- **SPI speed** is set to 20 MHz (`demo_config.h`). Raise to 30 MHz after initial validation if needed; leave `GPU_SPI_READ_FREQ_HZ` at 8 MHz.
+- **SPI speed** is set to 20 MHz (`demo_config.h`). The GPU accepts up to 24 MHz by default (`SPI_MAX_HZ` in the firmware); leave `GPU_SPI_READ_FREQ_HZ` at 8 MHz.
 - **Firmware 1.1.0 or newer** is required: the response format changed, so flash the GPU and this demo together.
 - **Profile 0x05 / 0x13** (640×360 double 8bpp, 640×360 single 16bpp) have very limited VRAM (~18 KB). Scene 1 accounts for this.
 - **FPU primitives** (Bézier, gradient, Gouraud) are guarded by `GPU_CAP_FPU_PRIMITIVES`. Scene 5 displays a clear message if the firmware was built without this feature.
