@@ -9,7 +9,11 @@
 // Must be called once in setup() before any gpu_* calls.
 void gpu_hal_init(void);
 
-// Hardware RESET: pulse RESET LOW for ≥10 µs, then return HIGH.
+// Change the SPI clocks for commands and for reading responses. The ESP32
+// divides 80 MHz by a whole number and rounds down: asking for 24 MHz gives 20.
+void gpu_hal_set_spi_clock(uint32_t write_hz, uint32_t read_hz);
+
+// Hardware RESET: pulse RESET LOW for 200 µs, then return HIGH.
 void gpu_hal_hardware_reset(void);
 
 // Read the TE (tearing-effect / VBLANK) pin state.

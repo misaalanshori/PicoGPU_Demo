@@ -7,6 +7,7 @@
 #include "../color_utils.h"
 #include "../debug_overlay.h"
 #include "../gpu_hal.h"
+#include "../link_test.h"
 #include <Arduino.h>
 #include <stdio.h>
 
@@ -33,12 +34,17 @@ void scene_boot_init(void) {
 
     // --- Step 1: Hardware RESET ---
     debug_log("Pulsing RESET pin...");
+    const bool measured = link_test_report().ran;  // once per power-up is enough
+    if (!measured) link_test_use_safe_clock();
     gpu_hal_hardware_reset();
 
     // Wait until the GPU answers. It may still be booting if both boards were
     // powered up together (its logging build waits 6 s for a serial monitor).
     bool ok = gpu_wait_ready(15000);
     debug_log("RESET complete, GPU ready: %s", ok ? "YES" : "NO ANSWER");
+
+    // Find out what the SPI wiring can do before relying on it
+    if (ok && !measured) link_test_run();
 
     // --- Step 2: Query version (GPU is UNINITIALIZED — queries always work) ---
     gpu_get_version(&g_ver_major, &g_ver_minor, &g_ver_patch);
@@ -133,6 +139,17 @@ static void draw_splash(void) {
     // Profile
     snprintf(buf, sizeof(buf), "Profile: 0x%02X  320x240 DBL  8bpp", g_profile);
     gpu_render_text(10, 90, 0, COL_GRAY_LIGHT, 1, buf);
+
+    // SPI link test result
+    const LinkReport &link = link_test_report();
+    const bool link_works = link.stable && link.max_write_hz && link.max_read_hz;
+    const bool link_ok = link_works && link.max_write_hz >= GPU_SPI_FREQ_HZ && link.max_read_hz >= GPU_SPI_READ_FREQ_HZ;
+    if (link_works) {
+        snprintf(buf, sizeof(buf), "SPI max: %.1f MHz out, %.1f in", link.max_write_hz / 1e6, link.max_read_hz / 1e6);
+    } else {
+        snprintf(buf, sizeof(buf), "SPI LINK ERRORS - see serial log");
+    }
+    gpu_render_text(10, 100, 0, link_ok ? COL_GREEN : COL_RED, 1, buf);
 
     // Capabilities table
     gpu_render_text(10, 110, 0, COL_WHITE, 1, "Capabilities:");

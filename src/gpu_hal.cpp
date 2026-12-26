@@ -49,6 +49,11 @@ void gpu_hal_init(void) {
     for (int pin : outputs) gpio_set_drive_capability((gpio_num_t)pin, GPIO_DRIVE_CAP_1);
 }
 
+void gpu_hal_set_spi_clock(uint32_t write_hz, uint32_t read_hz) {
+    g_spi_settings      = SPISettings(write_hz, MSBFIRST, GPU_SPI_MODE);
+    g_spi_read_settings = SPISettings(read_hz, MSBFIRST, GPU_SPI_MODE);
+}
+
 // =============================================================================
 // Public: gpu_hal_hardware_reset()
 // =============================================================================
