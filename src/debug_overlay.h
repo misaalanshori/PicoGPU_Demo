@@ -7,6 +7,10 @@
 // Call once at startup after GPU is initialized.
 void debug_overlay_init(void);
 
+// Tell the overlay the size and depth of the active profile, so the status bar
+// lands on the bottom edge. Call after every profile switch.
+void debug_overlay_set_display(int16_t w, int16_t h, bool rgb565_mode);
+
 // Call at the start of each frame (reads frame stats + events + VRAM).
 // scene_idx: current scene (0-based), scene_total: total scenes.
 void debug_overlay_begin_frame(uint8_t scene_idx, uint8_t scene_total);

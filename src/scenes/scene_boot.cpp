@@ -21,7 +21,6 @@ uint32_t g_boot_caps = 0;
 static uint8_t  g_ver_major = 0, g_ver_minor = 0;
 static uint16_t g_ver_patch = 0;
 static uint8_t  g_profile = 0;
-static bool     g_drew_splash = false;
 
 // Forward declare helper
 static void draw_splash(void);
@@ -30,17 +29,16 @@ static void draw_splash(void);
 // scene_boot_init — called once on entry
 // =============================================================================
 void scene_boot_init(void) {
-    g_drew_splash = false;
-
     debug_log("=== SCENE 0: BOOT SEQUENCE ===");
 
     // --- Step 1: Hardware RESET ---
     debug_log("Pulsing RESET pin...");
     gpu_hal_hardware_reset();
 
-    // Wait for BUSY to clear after RESET
-    bool ok = gpu_wait_not_busy(2000);
-    debug_log("RESET complete, BUSY cleared: %s", ok ? "YES" : "TIMEOUT");
+    // Wait until the GPU answers. It may still be booting if both boards were
+    // powered up together (its logging build waits 6 s for a serial monitor).
+    bool ok = gpu_wait_ready(15000);
+    debug_log("RESET complete, GPU ready: %s", ok ? "YES" : "NO ANSWER");
 
     // --- Step 2: Query version (GPU is UNINITIALIZED — queries always work) ---
     gpu_get_version(&g_ver_major, &g_ver_minor, &g_ver_patch);
@@ -101,11 +99,9 @@ void scene_boot_init(void) {
 // scene_boot_update — called every frame
 // =============================================================================
 void scene_boot_update(void) {
-    if (!g_drew_splash) {
-        draw_splash();
-        g_drew_splash = true;
-    }
-    // Static frame — no animation needed
+    // Static content, but the profile is double-buffered and loop() flips every
+    // frame, so both buffers need it.
+    draw_splash();
 }
 
 // =============================================================================

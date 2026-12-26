@@ -52,12 +52,20 @@ static const ProfileInfo k_profiles_16bpp[] = {
 static uint32_t g_caps = 0;
 static int      g_pidx = 0;
 static uint32_t g_entry_ms = 0;
+static uint32_t g_vram_free_kb = 0;
+
+static const ProfileInfo &current_profile(void) {
+    return g_pidx < 4 ? k_profiles[g_pidx] : k_profiles_16bpp[g_pidx - 4];
+}
+
+static void init_profile(const ProfileInfo &p);
 
 // =============================================================================
 void scene_profiles_init(void) {
     debug_log("=== SCENE 1: PROFILE PARADE ===");
     g_caps    = g_boot_caps;  // use cached value from boot — no re-query after profile switches
     g_pidx    = 0;
+    init_profile(current_profile());
     g_entry_ms = millis();
 }
 
@@ -71,8 +79,12 @@ static void init_profile(const ProfileInfo &p) {
 
     uint8_t st = gpu_get_status();
     debug_log_gpu_error("profile switch", st);
+    g_vram_free_kb = gpu_get_vram_free() / 1024;
+    debug_overlay_set_display(p.w, p.h, p.fmt == GPU_PIXEL_FORMAT_RGB565);
+}
 
-    // Draw info screen for this profile
+// Info screen. Drawn every frame: double-buffered profiles flip each loop().
+static void draw_profile(const ProfileInfo &p) {
     gpu_fill_screen(p.fill_color);
 
     char buf[64];
@@ -84,7 +96,7 @@ static void init_profile(const ProfileInfo &p) {
     gpu_render_text(8, 50, 0, p.text_color, 1, buf);
 
     snprintf(buf, sizeof(buf), "VRAM: %luKB free",
-             (unsigned long)(gpu_get_vram_free() / 1024));
+             (unsigned long)g_vram_free_kb);
     gpu_render_text(8, 62, 0, p.text_color, 1, buf);
 
     // Simple test pattern — concentric rectangles
@@ -96,14 +108,6 @@ static void init_profile(const ProfileInfo &p) {
         uint16_t col = (p.fmt == GPU_PIXEL_FORMAT_RGB565) ? c16 : (uint16_t)c8;
         int m = i * 10;
         gpu_rect(cw - 40 + m, ch - 20 + m, 80 - m*2, 40 - m*2, 2, col);
-    }
-
-    // Swap if double-buffered (profile 0x01, 0x03, 0x11, 0x12 are double)
-    if (p.id == GPU_PROFILE_320x240_DOUBLE ||
-        p.id == GPU_PROFILE_320x180_DOUBLE ||
-        p.id == GPU_PROFILE_320x240_16BPP  ||
-        p.id == GPU_PROFILE_320x180_16BPP) {
-        gpu_swap_buffers();
     }
 }
 
@@ -121,12 +125,9 @@ void scene_profiles_update(void) {
     //   ~2500ms visible display time
     if (desired_pidx != g_pidx) {
         g_pidx = desired_pidx;
-        if (g_pidx < 4) {
-            init_profile(k_profiles[g_pidx]);
-        } else if (g_caps & GPU_CAP_RGB565) {
-            init_profile(k_profiles_16bpp[g_pidx - 4]);
-        }
+        init_profile(current_profile());
     }
+    draw_profile(current_profile());
 }
 
 // =============================================================================
@@ -138,5 +139,6 @@ void scene_profiles_exit(void) {
     gpu_set_pixel_format(GPU_PIXEL_FORMAT_RGB332);
     gpu_set_dither_mode(0x02);
     gpu_enable_frame_stats(true);
+    debug_overlay_set_display(DISP_W, DISP_H, false);
     debug_log("Standard profile restored.");
 }

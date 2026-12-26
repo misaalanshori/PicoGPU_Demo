@@ -38,6 +38,7 @@ void scene_te_sync_init(void) {
     gpu_wait_not_busy(5000);
     gpu_set_pixel_format(GPU_PIXEL_FORMAT_RGB332);
     gpu_enable_frame_stats(true);
+    debug_overlay_set_display(640, 480, false);
     debug_log("Single-buffer profile active.");
 
     // Attach TE interrupt
@@ -115,5 +116,6 @@ void scene_te_sync_exit(void) {
     gpu_set_pixel_format(GPU_PIXEL_FORMAT_RGB332);
     gpu_set_dither_mode(0x02);
     gpu_enable_frame_stats(true);
+    debug_overlay_set_display(DISP_W, DISP_H, false);
     debug_log("Standard profile restored after TE scene.");
 }

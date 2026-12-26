@@ -100,11 +100,28 @@ void debug_overlay_begin_frame(uint8_t scene_idx, uint8_t scene_total) {
 // =============================================================================
 // debug_overlay_draw — status bar at the bottom of the screen
 // =============================================================================
+static int16_t s_disp_w   = DISP_W;
+static int16_t s_disp_h   = DISP_H;
+static bool    s_disp_565 = false;
+
+void debug_overlay_set_display(int16_t w, int16_t h, bool rgb565_mode) {
+    s_disp_w   = w;
+    s_disp_h   = h;
+    s_disp_565 = rgb565_mode;
+}
+
+// Overlay colours are RGB332 constants; widen them for 16bpp profiles.
+static uint16_t overlay_color(uint8_t c) {
+    if (!s_disp_565) return c;
+    return rgb565((uint8_t)((c >> 5) * 255 / 7), (uint8_t)(((c >> 2) & 7) * 255 / 7),
+                  (uint8_t)((c & 3) * 85));
+}
+
 void debug_overlay_draw(void) {
-    const int16_t y = DISP_H - DISP_STATUS_BAR_H;
+    const int16_t y = s_disp_h - DISP_STATUS_BAR_H;
 
     // Background bar — dark translucent strip
-    gpu_rect_filled(0, y, DISP_W, DISP_STATUS_BAR_H, COL_GRAY_DARK);
+    gpu_rect_filled(0, y, s_disp_w, DISP_STATUS_BAR_H, overlay_color(COL_GRAY_DARK));
 
     // Build the text string
     char buf[80];
@@ -122,7 +139,7 @@ void debug_overlay_draw(void) {
              dbg_error_count);
 
     uint8_t text_col = (dbg_error_count > 0) ? COL_RED : COL_WHITE;
-    gpu_render_text(2, y + 2, 0, text_col, 1, buf);
+    gpu_render_text(2, y + 2, 0, overlay_color(text_col), 1, buf);
 }
 
 // =============================================================================
