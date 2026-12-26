@@ -69,18 +69,18 @@ void scene_display_list_init(void) {
     gpu_begin_display_list(2, g_dl2_vram, 512);
     for (int i = 0; i < 8; i++) {
         uint8_t c = rgb332((uint8_t)(i*30), 200, (uint8_t)(255-i*25));
-        gpu_circle_filled((int16_t)(8 + i * 18), 138, 6, c);
+        gpu_circle_filled((int16_t)(14 + i * 18), 138, 6, c);
     }
-    gpu_render_text(2, 148, 0, COL_GRAY_LIGHT, 1, "DL2: icon row");
+    gpu_render_text(6, 147, 0, COL_GRAY_LIGHT, 1, "DL2: icon row");
     gpu_end_display_list();
     status(gpu_get_status() == GPU_ERR_OK, "Record DL slot 2");
 
     // ---- Record DL slot 1 (inner panel, calls DL2) ----
     gpu_begin_display_list(1, g_dl1_vram, 1024);
-    gpu_rect(2, 86, DISP_W - 4, 80, 2, COL_TEAL);
-    gpu_render_text(6, 90, 0, COL_WHITE, 1, "DL1: panel (calls DL2 below)");
+    gpu_rect(2, 90, DISP_W - 4, 78, 2, COL_TEAL);
+    gpu_render_text(6, 95, 0, COL_WHITE, 1, "DL1: panel (calls DL2 below)");
     gpu_exec_display_list(2);   // nested depth 2
-    gpu_render_text(2, 160, 0, COL_GRAY_LIGHT, 1, "DL1: end");
+    gpu_render_text(6, 157, 0, COL_GRAY_LIGHT, 1, "DL1: end");
     gpu_end_display_list();
     status(gpu_get_status() == GPU_ERR_OK, "Record DL slot 1 (nests DL2)");
 
@@ -131,8 +131,7 @@ void scene_display_list_update(void) {
     // Animated element on top (direct, not recorded)
     float t = (float)(millis() % 2000) / 2000.0f;
     int16_t ax = (int16_t)(20 + t * (DISP_W - 40));
-    gpu_circle_filled(ax, 180, 5, COL_RED);
-    gpu_render_text(2, 190, 0, COL_WHITE, 1, "(direct animated dot above)");
+    gpu_circle_filled(ax, 184, 5, COL_RED);  // direct, over the replayed list
 
     // Status
     for (int i = 0; i < g_status_count; i++) {

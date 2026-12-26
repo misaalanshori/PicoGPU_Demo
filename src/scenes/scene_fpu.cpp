@@ -37,16 +37,16 @@ void scene_fpu_update(void) {
     }
 
     // Title
-    gpu_render_text(4, 2, 0, COL_CYAN, 1, "FPU Primitives: Bezier + Gradient + Gouraud");
+    gpu_render_text(4, 2, 0, COL_CYAN, 1, "FPU: Bezier + Gradient + Gouraud");
 
     // ---- GRADIENT_RECT (top band) ----
     gpu_render_text(4, 14, 0, COL_WHITE, 1, "Gradient:");
     uint16_t c0 = rgb332((uint8_t)(sinf(ang)*127+128), 0, 200);
     uint16_t c1 = rgb332(200, (uint8_t)(cosf(ang)*127+128), 0);
-    gpu_gradient_rect(60, 12, 200, 18, c0, c1, GPU_GRADIENT_HORIZONTAL);
+    gpu_gradient_rect(84, 12, 230, 18, c0, c1, GPU_GRADIENT_HORIZONTAL);
     uint16_t c2 = rgb332(0, 200, (uint8_t)(sinf(ang+1.0f)*127+128));
     uint16_t c3 = rgb332((uint8_t)(cosf(ang)*127+128), 0, 200);
-    gpu_gradient_rect(60, 32, 200, 18, c2, c3, GPU_GRADIENT_VERTICAL);
+    gpu_gradient_rect(84, 32, 230, 18, c2, c3, GPU_GRADIENT_VERTICAL);
 
     // ---- BEZIER_QUAD (animated Lissajous-ish curves) ----
     gpu_render_text(4, 55, 0, COL_WHITE, 1, "Bezier Quad:");

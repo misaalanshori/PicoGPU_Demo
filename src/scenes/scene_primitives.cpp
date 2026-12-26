@@ -110,30 +110,30 @@ void scene_primitives_update(void) {
     // Cell (3,1): CIRCLE + CIRCLE_FILLED
     { int16_t cx=(CW+GAP)*3+GAP, cy=START_Y+CH+GAP;
       cell_begin(cx, cy, CW, CH, "CIRCLE", COL_GRAY_MID);
-      int16_t r = (int16_t)(8 + p * 10);
-      gpu_circle(cx+CW/2, cy+CH/2, r+6, 2, COL_CYAN);
-      gpu_circle_filled(cx+CW/2, cy+CH/2, r, pcol);
+      int16_t r = (int16_t)(5 + p * 8);
+      gpu_circle(cx+CW/2, cy+CH/2+5, r+5, 2, COL_CYAN);
+      gpu_circle_filled(cx+CW/2, cy+CH/2+5, r, pcol);
     }
 
     // ---- Row 2 ----
     // Cell (0,2): ELLIPSE + ELLIPSE_FILLED
     { int16_t cx=GAP, cy=START_Y+(CH+GAP)*2;
       cell_begin(cx, cy, CW, CH, "ELLIPSE", COL_GRAY_MID);
-      int16_t rx = (int16_t)(20 + p * 12), ry = (int16_t)(10 + (1.0f-p) * 10);
-      gpu_ellipse(cx+CW/2, cy+CH/2, rx+4, ry+2, 1, COL_TEAL);
-      gpu_ellipse_filled(cx+CW/2, cy+CH/2, rx, ry, pcol);
+      int16_t rx = (int16_t)(20 + p * 12), ry = (int16_t)(8 + (1.0f-p) * 8);
+      gpu_ellipse(cx+CW/2, cy+CH/2+5, rx+4, ry+2, 1, COL_TEAL);
+      gpu_ellipse_filled(cx+CW/2, cy+CH/2+5, rx, ry, pcol);
     }
     // Cell (1,2): ARC
     { int16_t cx=CW+GAP*2, cy=START_Y+(CH+GAP)*2;
       cell_begin(cx, cy, CW, CH, "ARC", COL_GRAY_MID);
       int16_t arc_end = (int16_t)(t * 360.0f);
-      gpu_arc(cx+CW/2, cy+CH/2, 18, 0, arc_end, 3, COL_YELLOW);
-      gpu_arc(cx+CW/2, cy+CH/2, 12, arc_end, 360, 2, COL_ORANGE);
+      gpu_arc(cx+CW/2, cy+CH/2+5, 18, 0, arc_end, 3, COL_YELLOW);
+      gpu_arc(cx+CW/2, cy+CH/2+5, 12, arc_end, 360, 2, COL_ORANGE);
     }
     // Cell (2,2): TRIANGLE + TRIANGLE_FILLED
     { int16_t cx=(CW+GAP)*2+GAP, cy=START_Y+(CH+GAP)*2;
       cell_begin(cx, cy, CW, CH, "TRIANGLE", COL_GRAY_MID);
-      int16_t mid_x = cx + CW/2, mid_y = cy + CH/2;
+      int16_t mid_x = cx + CW/2, mid_y = cy + CH/2 + 5;
       float ang = t * 2.0f * 3.14159f;
       int16_t x0=mid_x+(int16_t)(cosf(ang)*20),     y0=mid_y+(int16_t)(sinf(ang)*14);
       int16_t x1=mid_x+(int16_t)(cosf(ang+2.094f)*20), y1=mid_y+(int16_t)(sinf(ang+2.094f)*14);
@@ -147,12 +147,12 @@ void scene_primitives_update(void) {
       const uint8_t N = 6;
       int16_t xs[N], ys[N];
       float base_ang = t * 2.0f * 3.14159f;
-      int16_t mid_x = cx+CW/2, mid_y = cy+CH/2;
+      int16_t mid_x = cx+CW/2, mid_y = cy+CH/2 + 5;
       for (int i = 0; i < N; i++) {
           float a = base_ang + (float)i * (2.0f * 3.14159f / N);
           int16_t r2 = (i & 1) ? 16 : 26;
           xs[i] = mid_x + (int16_t)(cosf(a) * r2);
-          ys[i] = mid_y + (int16_t)(sinf(a) * r2);
+          ys[i] = mid_y + (int16_t)(sinf(a) * r2 * 0.7f);
       }
       gpu_polygon_filled(N, xs, ys, pcol);
     }
@@ -168,7 +168,7 @@ void scene_primitives_update(void) {
     }
     // Cell (1,3): Thick LINE
     { int16_t cx=CW+GAP*2, cy=START_Y+(CH+GAP)*3;
-      cell_begin(cx, cy, CW, CH, "THICK LINE", COL_GRAY_MID);
+      cell_begin(cx, cy, CW, CH, "THICK", COL_GRAY_MID);
       uint8_t thick = (uint8_t)(1 + (uint8_t)(p * 5));
       gpu_line(cx+6, cy+16, cx+CW-6, cy+CH-8, thick, pcol);
       gpu_line(cx+6, cy+CH-8, cx+CW-6, cy+16, (uint8_t)(thick/2+1), COL_CYAN);

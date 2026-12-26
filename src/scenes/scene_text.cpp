@@ -86,10 +86,10 @@ void scene_text_update(void) {
 
     // Text clipping demo
     gpu_render_text(2, 180, 0, COL_WHITE, 1, "Clip test:");
-    gpu_push_clip_rect(60, 178, 80, 14);
-    gpu_render_text(62, 180, 0, COL_ORANGE, 1, "Only visible inside clip box!");
+    gpu_push_clip_rect(90, 178, 80, 14);
+    gpu_render_text(92, 180, 0, COL_ORANGE, 1, "Only visible inside clip box!");
     gpu_pop_clip_rect();
-    gpu_rect(60, 178, 80, 14, 1, COL_ORANGE);
+    gpu_rect(90, 178, 80, 14, 1, COL_ORANGE);
 
     // Number rendering test
     snprintf(buf, sizeof(buf), "Frame: %lu", (unsigned long)(ms / 16));
