@@ -17,9 +17,10 @@ enum RegionPhase { PHASE_COPY, PHASE_SCROLL_CLAMP, PHASE_SCROLL_WRAP, PHASE_REPL
 
 static RegionPhase g_phase = PHASE_COPY;
 static uint32_t    g_phase_start_ms = 0;
-static bool        g_phase_drawn = false;
 
+// Drawn every frame, since the picture alternates between two buffers
 static void draw_test_pattern(void) {
+    gpu_fill_screen(COL_BLACK);
     // Bold coloured stripes + text — distinctive enough to see when transformed
     for (int i = 0; i < 6; i++) {
         uint8_t cols[] = { COL_RED, COL_GREEN, COL_BLUE, COL_YELLOW, COL_CYAN, COL_MAGENTA };
@@ -35,7 +36,6 @@ void scene_regions_init(void) {
     debug_log("=== SCENE 11: REGION OPS ===");
     g_phase = PHASE_COPY;
     g_phase_start_ms = millis();
-    g_phase_drawn = false;
 }
 
 void scene_regions_update(void) {
@@ -46,12 +46,8 @@ void scene_regions_update(void) {
     if (phase_elapsed > 2500) {
         g_phase = (RegionPhase)((g_phase + 1) % PHASE_COUNT);
         g_phase_start_ms = now;
-        g_phase_drawn = false;
         debug_log("Region phase -> %u", (unsigned)g_phase);
     }
-
-    if (g_phase_drawn) return;
-    g_phase_drawn = true;
 
     switch (g_phase) {
     case PHASE_COPY: {
