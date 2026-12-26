@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include <SPI.h>
+#include "driver/gpio.h"
 #include "gpu_hal.h"
 #include "demo_config.h"
 
@@ -40,6 +41,12 @@ void gpu_hal_init(void) {
     // Initialise FSPI on the dedicated pins
     g_spi = new SPIClass(FSPI);
     g_spi->begin(GPU_PIN_SCK, GPU_PIN_MISO, GPU_PIN_MOSI, /*ss=*/-1);
+
+    // The default 20 mA drivers are too strong for jumper wires: SCK rings
+    // enough to be counted twice. 10 mA is a much closer match to the wire.
+    // Must come after begin(), which reconfigures the pins.
+    const int outputs[] = { GPU_PIN_SCK, GPU_PIN_MOSI, GPU_PIN_CS, GPU_PIN_DC, GPU_PIN_RESET };
+    for (int pin : outputs) gpio_set_drive_capability((gpio_num_t)pin, GPIO_DRIVE_CAP_1);
 }
 
 // =============================================================================
@@ -47,8 +54,10 @@ void gpu_hal_init(void) {
 // =============================================================================
 
 void gpu_hal_hardware_reset(void) {
+    // The GPU ignores pulses that are over by the time it looks, so that
+    // crosstalk cannot reset it.
     digitalWrite(GPU_PIN_RESET, LOW);
-    delayMicroseconds(10);
+    delayMicroseconds(200);
     digitalWrite(GPU_PIN_RESET, HIGH);
 }
 
