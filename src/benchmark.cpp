@@ -1,0 +1,81 @@
+// benchmark.cpp — how long commands take, from the first SPI clock until drawn.
+// BUSY only says that the GPU can take the next packet. A query is answered
+// after everything sent before it, so each command is followed by GET_STATUS;
+// the time of a GET_STATUS alone is subtracted.
+
+#include "benchmark.h"
+#include "demo_config.h"
+#include "color_utils.h"
+#include "debug_overlay.h"
+#include "gpu_hal.h"
+#include <Arduino.h>
+
+extern "C" {
+#include "gpu_driver.h"
+}
+
+static int16_t  W, H;
+static uint16_t A, B;  // two colours of the active format
+
+struct Test {
+    const char *name;
+    void (*draw)(void);
+};
+
+static const Test k_tests[] = {
+    { "nothing",            [] { } },
+    { "one pixel",          [] { gpu_set_pixel(1, 1, A); } },
+    { "fill screen",        [] { gpu_fill_screen(A); } },
+    { "filled rect",        [] { gpu_rect_filled(0, 0, W, H, B); } },
+    { "same with XOR",      [] { gpu_set_blend_mode(1); gpu_rect_filled(0, 0, W, H, B); gpu_set_blend_mode(0); } },
+    { "filled circle",      [] { gpu_circle_filled(W / 2, H / 2, 80, A); } },
+    { "diagonal line",      [] { gpu_line(0, 0, W - 1, H - 1, 1, B); } },
+    { "text, 30 letters",   [] { gpu_render_text(2, 2, 0, A, 1, "The quick brown fox jumps over"); } },
+    { "gradient down",      [] { gpu_gradient_rect(0, 0, W, H, A, B, GPU_GRADIENT_VERTICAL); } },
+    { "gradient across",    [] { gpu_gradient_rect(0, 0, W, H, A, B, GPU_GRADIENT_HORIZONTAL); } },
+    { "gradient triangle",  [] { gpu_triangle_gradient(0, 0, A, 100, 0, B, 0, 100, A); } },
+    { "bezier, 24 steps",   [] { gpu_bezier_quad(0, 0, W / 2, H - 1, W - 1, 0, 24, A); } },
+    { "sprite 64x64",       [] { gpu_draw_vram_sprite(10, 10, 64, 64, 0, GPU_TRANSFORM_ROT_0, 0); } },
+    { "scroll",             [] { gpu_scroll_screen(3, 5, GPU_SCROLL_CLAMP, A); } },
+    { "scroll with wrap",   [] { gpu_scroll_screen(3, 5, GPU_SCROLL_WRAP, 0); } },
+    { "replace color",      [] { gpu_replace_color(A, B); } },
+};
+
+static void run_profile(uint8_t id, int16_t w, int16_t h) {
+    gpu_system_config(id, GPU_RESERVE_VM_NO);
+    W = w;
+    H = h;
+    const bool deep = (id & 0xF0) == 0x10;
+    A = deep ? rgb565(255, 200, 0) : rgb332(255, 200, 0);
+    B = deep ? rgb565(0, 0, 120) : rgb332(0, 0, 120);
+    gpu_wait_not_busy(100);
+    delay(5);
+    uint32_t query = 0;
+    for (const Test &t : k_tests) {
+        const int n = 15;
+        uint32_t us[n];
+        for (int i = 0; i < n; i++) {
+            // At another moment of the display's frame each time
+            delayMicroseconds(300 + (i * 1117) % 2000);
+            const uint32_t t0 = micros();
+            t.draw();
+            gpu_get_status();
+            const uint32_t d = micros() - t0;
+            int k = i;
+            for (; k > 0 && us[k - 1] > d; k--) us[k] = us[k - 1];
+            us[k] = d;
+        }
+        if (&t == k_tests) query = us[n / 2];
+        debug_log("[BENCH] 0x%02X %-18s %6ld us (%ld to %ld)", id, t.name,
+                  (long)(us[n / 2] - query), (long)(us[0] - query), (long)(us[n - 1] - query));
+    }
+}
+
+void benchmark_run(void) {
+    gpu_hal_hardware_reset();
+    gpu_wait_ready(5000);
+    run_profile(GPU_PROFILE_320x240_DOUBLE, 320, 240);
+    run_profile(GPU_PROFILE_640x480_SINGLE, 640, 480);
+    run_profile(GPU_PROFILE_320x180_16BPP, 320, 180);
+    debug_log("[BENCH] status 0x%02X, done", gpu_get_status());
+}

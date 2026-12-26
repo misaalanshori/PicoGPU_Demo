@@ -8,6 +8,7 @@
 #include "demo_config.h"
 #include "gpu_hal.h"
 #include "debug_overlay.h"
+#include "benchmark.h"
 
 // All scene headers
 #include "scenes/scene_boot.h"
@@ -159,6 +160,10 @@ void setup(void) {
 
     // The boot scene handles RESET and GPU initialisation
     debug_overlay_init();
+
+#ifdef DEMO_BENCHMARK
+    benchmark_run();
+#endif
 
     // Enter scene 0
     enter_scene(0);
