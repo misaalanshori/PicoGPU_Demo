@@ -1,5 +1,5 @@
 // scene_regions.cpp — Scene 11: Region Operations.
-// Tests: COPY_REGION, SCROLL_SCREEN (wrap + clamp), REPLACE_COLOR.
+// Tests: COPY_REGION (plain + wrap), SCROLL_SCREEN (wrap + clamp), REPLACE_COLOR.
 
 #include "scene_regions.h"
 #include "../demo_config.h"
@@ -12,8 +12,8 @@ extern "C" {
 #include "gpu_driver.h"
 }
 
-// Sub-scene phases, each lasting ~2s
-enum RegionPhase { PHASE_COPY, PHASE_SCROLL_CLAMP, PHASE_SCROLL_WRAP, PHASE_REPLACE, PHASE_COUNT };
+// Sub-scene phases; all of them fit into the scene's 8 s
+enum RegionPhase { PHASE_COPY, PHASE_COPY_WRAP, PHASE_SCROLL_CLAMP, PHASE_SCROLL_WRAP, PHASE_REPLACE, PHASE_COUNT };
 
 static RegionPhase g_phase = PHASE_COPY;
 static uint32_t    g_phase_start_ms = 0;
@@ -42,8 +42,7 @@ void scene_regions_update(void) {
     uint32_t now = millis();
     uint32_t phase_elapsed = now - g_phase_start_ms;
 
-    // Advance phase every 2.5 seconds
-    if (phase_elapsed > 2500) {
+    if (phase_elapsed > 1600) {
         g_phase = (RegionPhase)((g_phase + 1) % PHASE_COUNT);
         g_phase_start_ms = now;
         debug_log("Region phase -> %u", (unsigned)g_phase);
@@ -57,6 +56,15 @@ void scene_regions_update(void) {
         gpu_copy_region(0, 16, DISP_W/2, 80, DISP_W/2, DISP_DRAW_H/2, GPU_REGION_FLAGS_NONE);
         // Draw border around copied region
         gpu_rect(DISP_W/2, DISP_DRAW_H/2, DISP_W/2, 80, 2, COL_WHITE);
+        break;
+    }
+    case PHASE_COPY_WRAP: {
+        draw_test_pattern();
+        gpu_render_text(2, DISP_DRAW_H - 18, 0, COL_WHITE, 1, "COPY_REGION (wrap, over the left edge)");
+        // The part beyond the left edge comes back in on the right
+        gpu_copy_region(0, 32, 160, 64, -60, 120, GPU_REGION_FLAGS_WRAP);
+        gpu_rect(-2, 118, 104, 68, 2, COL_WHITE);
+        gpu_rect(DISP_W - 62, 118, 64, 68, 2, COL_WHITE);
         break;
     }
     case PHASE_SCROLL_CLAMP: {
