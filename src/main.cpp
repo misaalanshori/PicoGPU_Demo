@@ -27,6 +27,7 @@
 #include "scenes/scene_display_list.h"
 #include "scenes/scene_errors.h"
 #include "scenes/scene_te_sync.h"
+#include "scenes/scene_script.h"
 
 extern "C" {
 #include "gpu_driver.h"
@@ -41,6 +42,7 @@ struct Scene {
     void (*init)(void);
     void (*update)(void);
     void (*exit)(void);
+    bool draws_itself;  // no frame from loop(): the GPU produces the picture
 };
 
 static const Scene k_scenes[DEMO_SCENE_COUNT] = {
@@ -97,6 +99,9 @@ static const Scene k_scenes[DEMO_SCENE_COUNT] = {
     // Scene 16 — TE Sync (single buffer)
     { "TE VBLANK Sync",       SCENE_DEFAULT_DURATION_MS,
       scene_te_sync_init,     scene_te_sync_update,     scene_te_sync_exit     },
+    // Scene 17 — Pawn Script (second core of the GPU draws, host is idle)
+    { "Pawn Script",          SCENE_LONG_DURATION_MS,
+      scene_script_init,      scene_script_update,      scene_script_exit,     true },
 };
 
 // =============================================================================
@@ -163,6 +168,12 @@ void setup(void) {
 // loop()
 // =============================================================================
 void loop(void) {
+    if (g_scene_active && k_scenes[g_scene_idx].draws_itself) {
+        k_scenes[g_scene_idx].update();
+        if (millis() - g_scene_start >= k_scenes[g_scene_idx].duration_ms) advance_scene();
+        return;
+    }
+
     // --- Frame start ---
     gpu_begin_frame();
     debug_overlay_begin_frame(g_scene_idx, DEMO_SCENE_COUNT);

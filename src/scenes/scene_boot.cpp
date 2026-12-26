@@ -67,11 +67,11 @@ void scene_boot_init(void) {
     debug_log("  FRAME_STATS:     %s", (g_boot_caps & GPU_CAP_FRAME_STATS)    ? "YES" : "no");
     debug_log("  PAWN_VM:         %s", (g_boot_caps & GPU_CAP_PAWN_VM)        ? "YES" : "no");
 
-    // --- Step 5: Test VM state stubs (should return unavailable) ---
+    // --- Step 5: VM state (nothing reserved yet) ---
     {
         uint8_t vm_resp[2] = {0xFF, 0xFF};
         gpu_query(GPU_OP_GET_VM_STATE, nullptr, 0, vm_resp, 2);
-        debug_log("VM state: status=%u heap_pct=%u (expect 0,0 if no VM)", vm_resp[0], vm_resp[1]);
+        debug_log("VM state: status=%u heap_pct=%u (expect 0,0 before SYSTEM_CONFIG)", vm_resp[0], vm_resp[1]);
     }
 
     // --- Step 6: SOFT_RESET then re-init (tests SOFT_RESET) ---

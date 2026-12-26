@@ -1,6 +1,6 @@
 # PicoGPU Demo
 
-A full-featured demo application for the **PicoGPU** graphics coprocessor, running on an **ESP32-S3** host connected to an **RP2350 PicoGPU** via SPI. The demo exercises every GPU feature through 17 animated scenes, with a live telemetry overlay and full serial debug output.
+A full-featured demo application for the **PicoGPU** graphics coprocessor, running on an **ESP32-S3** host connected to an **RP2350 PicoGPU** via SPI. The demo exercises every GPU feature through 18 animated scenes, with a live telemetry overlay and full serial debug output.
 
 ---
 
@@ -74,7 +74,8 @@ PicoGPU_Demo/
 │       ├── scene_named_vram.* # Scene 13 — named VRAM management
 │       ├── scene_display_list.*# Scene 14 — display lists
 │       ├── scene_errors.*     # Scene 15 — error injection & recovery
-│       └── scene_te_sync.*    # Scene 16 — single-buffer TE VBLANK sync
+│       ├── scene_te_sync.*    # Scene 16 — single-buffer TE VBLANK sync
+│       └── scene_script.*     # Scene 17 — a script draws on the GPU
 └── lib/
     └── host_sdk/              # PicoGPU Host SDK (unmodified)
         ├── gpu_driver.h / .c
@@ -108,6 +109,7 @@ Scenes advance automatically every 4–8 seconds. A status bar at the bottom of 
 | 14 | **Display Lists** | BEGIN/END/EXEC_DISPLAY_LIST, 3-deep nested exec, double-BEGIN and BLIT-in-DL error tests |
 | 15 | **Error Injection** | Deliberately triggers 9 distinct error codes and verifies GET_STATUS response and recovery |
 | 16 | **TE VBLANK Sync** | Profile switch to single-buffer, TE pin interrupt, drawing within VBLANK window, SWAP_BUFFERS_IMMEDIATE |
+| 17 | **Pawn Script** | A script on the GPU's second core draws every frame; the host sends one packet per second. LOAD/EXEC/SCHEDULE_PROCEDURE, SET_VM_MODE, a deliberately faulty procedure, VM_RESET |
 
 ---
 
@@ -144,6 +146,7 @@ All telemetry is also printed to the serial monitor. GPU errors are named (e.g. 
 | Display list nesting depth | ✅ Depth 3 in Scene 14 |
 | Named VRAM alloc/lookup/free | ✅ Scene 13 |
 | TE VBLANK interrupt | ✅ Scene 16 |
+| Pawn scripts: load, exec, VBLANK schedule, parallel mode, fault handling | ✅ Scene 17 |
 | RLE sprite encoding | ✅ Both BLIT_SPRITE and UPLOAD_VRAM paths |
 
 ---
@@ -156,7 +159,8 @@ All telemetry is also printed to the serial monitor. GPU errors are named (e.g. 
   - *packets are lost at any clock*: ringing or noise. Slowing down does not help; follow the advice in the log.
   - It finds links that damage more than about 1 in 100 packets of 2 KB. Rarer errors can go unnoticed. It says nothing about HDMI.
 - **SPI speed** is set to 20 MHz (`demo_config.h`). The GPU accepts up to 24 MHz by default (`SPI_MAX_HZ` in the firmware); leave `GPU_SPI_READ_FREQ_HZ` at 8 MHz.
-- **Firmware 1.1.0 or newer** is required: the response format changed, so flash the GPU and this demo together.
+- **Firmware 1.1.0 or newer** is required: the response format changed, so flash the GPU and this demo together. Scene 17 needs 1.2.0.
+- **Scene 17** is drawn by `src/scripts/show.p`, which runs on the GPU. After changing it, compile it again: `python ../PicoGPU/tools/pawnc.py src/scripts/show.p -H src/scripts/show.h`.
 - **Profile 0x05 / 0x13** (640×360 double 8bpp, 640×360 single 16bpp) have very limited VRAM (~18 KB). Scene 1 accounts for this.
 - **FPU primitives** (Bézier, gradient, Gouraud) are guarded by `GPU_CAP_FPU_PRIMITIVES`. Scene 5 displays a clear message if the firmware was built without this feature.
 - **TE wiring** is required for Scene 16. If GPIO3 is not connected to GP6, the scene draws without sync after a 50 ms timeout and logs a warning.

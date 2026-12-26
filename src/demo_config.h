@@ -34,7 +34,7 @@
 #define SCENE_LONG_DURATION_MS     8000
 
 // Number of scenes total
-#define DEMO_SCENE_COUNT   17
+#define DEMO_SCENE_COUNT   18
 
 // =============================================================================
 // Display Dimensions (for default profile GPU_PROFILE_320x240_DOUBLE)
