@@ -154,11 +154,11 @@ All telemetry is also printed to the serial monitor. GPU errors are named (e.g. 
 ## Notes
 
 - **SPI link test**: at power-up the demo sends about 700 test packets at clocks from 2 to 40 MHz, with retries off, and logs how many arrive intact (`[LINK]` lines, also shown on the boot screen). It takes 1-2 s. If the configured clocks have errors on your wiring, the demo uses the fastest clean ones instead. What the result means:
-  - *write 20.0 MHz or more, no warning*: the wiring is fine. 26.7 MHz may pass, but the GPU is only specified to 24; stay at 20.
+  - *write 20.0 MHz or more, no warning*: the wiring is fine.
   - *slower than configured*: edges arrive too slowly, usually long or heavily loaded wires.
   - *packets are lost at any clock*: ringing or noise. Slowing down does not help; follow the advice in the log.
   - It finds links that damage more than about 1 in 100 packets of 2 KB. Rarer errors can go unnoticed. It says nothing about HDMI.
-- **SPI speed** is set to 20 MHz (`demo_config.h`). The GPU accepts up to 24 MHz by default (`SPI_MAX_HZ` in the firmware); leave `GPU_SPI_READ_FREQ_HZ` at 8 MHz.
+- **SPI speed** is set to 20 MHz (`demo_config.h`). The GPU accepts up to 40 MHz (`SPI_MAX_HZ` in the firmware); whether your wires do is what the link test finds out. If it reports more than 20 MHz, you can raise `GPU_SPI_FREQ_HZ`; leave `GPU_SPI_READ_FREQ_HZ` at 8 MHz.
 - **Firmware 1.1.0 or newer** is required: the response format changed, so flash the GPU and this demo together. Scene 17 needs 1.2.0.
 - **Scene 17** is drawn by `src/scripts/show.p`, which runs on the GPU. After changing it, compile it again: `python ../PicoGPU/tools/pawnc.py src/scripts/show.p -H src/scripts/show.h`.
 - **Profile 0x05 / 0x13** (640×360 double 8bpp, 640×360 single 16bpp) have very limited VRAM (~18 KB). Scene 1 accounts for this.

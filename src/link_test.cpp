@@ -10,8 +10,8 @@ extern "C" {
 #include "gpu_driver.h"
 }
 
-// 80 MHz / 40, 16, 10, 8, 6, 5, 4, 3, 2. The firmware accepts up to 24 MHz
-// unless it was built with a higher SPI_MAX_HZ, so the last two normally fail.
+// 80 MHz / 40, 16, 10, 8, 6, 5, 4, 3, 2. The firmware accepts up to 40 MHz
+// (SPI_MAX_HZ); above 20 it depends on the wires.
 static const uint32_t k_clocks[] = {
     2000000, 5000000, 8000000, 10000000, 13333333, 16000000, 20000000, 26666666, 40000000,
 };
