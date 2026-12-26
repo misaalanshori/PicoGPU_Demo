@@ -18,6 +18,7 @@ extern "C" {
 
 static SPIClass *g_spi = nullptr;
 static SPISettings g_spi_settings(GPU_SPI_FREQ_HZ, MSBFIRST, GPU_SPI_MODE);
+static SPISettings g_spi_read_settings(GPU_SPI_READ_FREQ_HZ, MSBFIRST, GPU_SPI_MODE);
 
 // =============================================================================
 // Public: gpu_hal_init()
@@ -81,7 +82,7 @@ extern "C" void gpu_hal_spi_write(const uint8_t *data, uint32_t len) {
 
 extern "C" void gpu_hal_spi_read(uint8_t *buf, uint32_t len) {
     // Clock dummy 0x00 bytes on MOSI while capturing MISO.
-    g_spi->beginTransaction(g_spi_settings);
+    g_spi->beginTransaction(g_spi_read_settings);
     for (uint32_t i = 0; i < len; i++) {
         buf[i] = (uint8_t)g_spi->transfer(0x00);
     }

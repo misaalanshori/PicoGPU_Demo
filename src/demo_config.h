@@ -20,7 +20,10 @@
 // =============================================================================
 // SPI Configuration
 // =============================================================================
-#define GPU_SPI_FREQ_HZ  20000000   // 20 MHz — conservative starting point
+#define GPU_SPI_FREQ_HZ  20000000   // 20 MHz for commands and pixel data
+// Responses are a few bytes, so read them slower: at 20 MHz the bit has to
+// travel GPU -> wire -> ESP32 within 25 ns, at 8 MHz it has 62 ns.
+#define GPU_SPI_READ_FREQ_HZ  8000000
 #define GPU_SPI_MODE     SPI_MODE0  // CPOL=0, CPHA=0, MSB first
 
 // =============================================================================
@@ -46,10 +49,8 @@
 // =============================================================================
 // Cached GPU Capabilities (populated once in scene_boot_init, read-only after)
 // =============================================================================
-// All scenes MUST use g_boot_caps instead of calling gpu_get_capabilities()
-// themselves. Re-querying after profile switches is unreliable: each
-// video_output_stop()/start() cycle can leave stale bytes in the SPI MISO
-// pipeline, corrupting the next query response.
+// Capabilities never change at runtime, so scenes use this copy instead of
+// querying again.
 #ifdef __cplusplus
 extern "C" {
 #endif
