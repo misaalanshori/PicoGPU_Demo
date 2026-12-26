@@ -20,6 +20,17 @@ extern "C" {
 static SPIClass *g_spi = nullptr;
 static SPISettings g_spi_settings(GPU_SPI_FREQ_HZ, MSBFIRST, GPU_SPI_MODE);
 static SPISettings g_spi_read_settings(GPU_SPI_READ_FREQ_HZ, MSBFIRST, GPU_SPI_MODE);
+static const SPISettings *g_spi_active = nullptr;  // settings of the open transaction
+
+// Beginning and ending a transaction takes the Arduino library longer than
+// sending a small packet. The GPU is alone on this bus, so the transaction stays
+// open until other settings are needed.
+static void use_settings(const SPISettings *s) {
+    if (s == g_spi_active) return;
+    if (g_spi_active) g_spi->endTransaction();
+    if (s) g_spi->beginTransaction(*s);
+    g_spi_active = s;
+}
 
 // =============================================================================
 // Public: gpu_hal_init()
@@ -50,6 +61,7 @@ void gpu_hal_init(void) {
 }
 
 void gpu_hal_set_spi_clock(uint32_t write_hz, uint32_t read_hz) {
+    use_settings(nullptr);
     g_spi_settings      = SPISettings(write_hz, MSBFIRST, GPU_SPI_MODE);
     g_spi_read_settings = SPISettings(read_hz, MSBFIRST, GPU_SPI_MODE);
 }
@@ -89,18 +101,16 @@ void gpu_hal_detach_te_interrupt(void) {
 extern "C" void gpu_hal_spi_write(const uint8_t *data, uint32_t len) {
     // D/C is already set by the caller (gpu_send_command sets it HIGH for payload)
     // We just stream the bytes.
-    g_spi->beginTransaction(g_spi_settings);
+    use_settings(&g_spi_settings);
     g_spi->transferBytes(data, nullptr, len);
-    g_spi->endTransaction();
 }
 
 extern "C" void gpu_hal_spi_read(uint8_t *buf, uint32_t len) {
     // Clock dummy 0x00 bytes on MOSI while capturing MISO.
-    g_spi->beginTransaction(g_spi_read_settings);
+    use_settings(&g_spi_read_settings);
     for (uint32_t i = 0; i < len; i++) {
         buf[i] = (uint8_t)g_spi->transfer(0x00);
     }
-    g_spi->endTransaction();
 }
 
 extern "C" void gpu_hal_cs_assert(void) {
