@@ -32,16 +32,21 @@ A full-featured demo application for the **PicoGPU** graphics coprocessor, runni
 
 ## Building & Flashing
 
-```bash
-# Compile
-pio run
+The complete instructions for both boards, and for running the demo on a PC without
+any hardware, are in
+[RUNNING.md of the PicoGPU repository](https://github.com/misaalanshori/PicoGPU/blob/main/RUNNING.md).
 
-# Flash
-pio run --target upload
-
-# Serial monitor (115200 baud)
-pio device monitor
+```powershell
+pio device list                              # the ESP32-S3 is the port with VID:PID=303A
+pio run                                      # compile
+pio run -t upload --upload-port COM10        # flash; use your port
+pio device monitor -p COM10 -b 115200        # log
 ```
+
+- Give the port: with the GPU connected too, PlatformIO may pick the wrong board.
+- Use the USB connector that goes straight to the ESP32. The one behind the USB-to-UART chip does not show the log.
+- If the upload cannot connect, hold **BOOT**, press **RST** once, release **BOOT**, and try again.
+- Flash the GPU with the firmware of the same version.
 
 ---
 
