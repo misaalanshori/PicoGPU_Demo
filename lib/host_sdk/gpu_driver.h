@@ -7,6 +7,10 @@
 #include "gpu_opcodes.h"
 #include "gpu_profiles.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // =============================================================================
 // Platform HAL — implement these for your host MCU
 // =============================================================================
@@ -63,6 +67,27 @@ typedef enum {
     GPU_LINK_NO_REPLY,  // no valid reply: packet or reply lost or unreadable
 } gpu_link_result_t;
 gpu_link_result_t gpu_link_probe(const uint8_t *pattern, uint16_t len);
+
+// =============================================================================
+// Batches — many commands in one SPI transfer
+// =============================================================================
+// Each packet on its own costs the host a look at BUSY, two edges on CS and the
+// start of a transfer, which takes longer than the 20 bytes of a typical drawing
+// command. Between gpu_batch_begin() and gpu_batch_end() commands are collected
+// in `buf` and sent when it is full, or by gpu_batch_flush(). Queries and
+// gpu_system_config() send what has been collected first, so their answer is
+// right. If a transfer is damaged, the rest of its commands is lost.
+#define GPU_BATCH_MAX 4102u  // the longest transfer that the GPU accepts
+
+// Sends a full buffer, whose `len` bytes belong to one CS LOW period, and returns
+// the buffer to fill next: with DMA and two buffers the host can go on
+// meanwhile. With len = 0: wait until everything has been sent; return buf.
+typedef uint8_t *(*gpu_batch_send_t)(uint8_t *buf, uint32_t len);
+
+// size: at most GPU_BATCH_MAX. send: NULL uses the gpu_hal_* functions.
+void gpu_batch_begin(uint8_t *buf, uint32_t size, gpu_batch_send_t send);
+void gpu_batch_flush(void);
+void gpu_batch_end(void);
 
 // =============================================================================
 // System control commands
@@ -127,6 +152,74 @@ void gpu_draw_vram_sprite(int16_t x, int16_t y, uint16_t w, uint16_t h,
                           uint16_t palette_color);
 
 // =============================================================================
+// Off-screen drawing and transparency (GPU_CAP_SURFACES)
+// =============================================================================
+// Opacity is 0-255. Colours are in the format of the target.
+
+// SET_RENDER_TARGET (0x23): all drawing now goes to w x h pixels in VRAM, whose
+// format can be another one than the screen's (GPU_PIXEL_FORMAT_RGB332 or
+// _RGB565). Clip rectangles are removed. offset: a multiple of 4; w: up to 640.
+void gpu_set_render_target(uint32_t offset, uint16_t w, uint16_t h, uint8_t format);
+
+// Back to the screen.
+void gpu_set_render_target_screen(void);
+
+// BLEND_RECT (0x36)
+void gpu_blend_rect(int16_t x, int16_t y, uint16_t w, uint16_t h, uint16_t color, uint8_t opacity);
+
+// Where the pixels of an image come from, in 1/65536 pixels: (u, v) for the top
+// left one, plus (ux, vx) for each step to the right and (uy, vy) down.
+typedef struct { int32_t u, v, ux, vx, uy, vy; } gpu_transform_t;
+
+typedef struct {
+    int16_t  x, y;          // place on the target
+    uint16_t w, h;          // size there: the image is scaled to it
+    uint32_t offset;        // of the image in VRAM
+    uint16_t src_w, src_h;
+    uint16_t stride;        // bytes from one row to the next, 0 = no gaps
+    uint8_t  format;        // GPU_IMAGE_RGB332 ... _A4
+    uint8_t  flags;         // GPU_IMAGE_HFLIP ...
+    uint8_t  opacity;       // GPU_OPAQUE or less
+    uint16_t color;         // of A8 and A4 images
+    const gpu_transform_t *transform;  // NULL: scale to w x h. Otherwise the
+                            // edges of the image become transparent.
+} gpu_image_t;
+
+// DRAW_IMAGE (0x54). Ignores the blend mode and the chroma key. The dither mode
+// applies when an RGB565 image is drawn on an 8bpp target.
+void gpu_draw_image(const gpu_image_t *img);
+
+typedef struct {
+    int16_t  x, y;
+    uint8_t  w, h;
+    uint32_t offset;        // rows without gaps; A4 rows start on a byte
+} gpu_glyph_t;
+
+// DRAW_GLYPHS (0x61): letters or other small shapes, GPU_IMAGE_A4 or _A8 in VRAM
+void gpu_draw_glyphs(uint16_t color, uint8_t opacity, uint8_t format, const gpu_glyph_t *glyphs, uint16_t count);
+
+// =============================================================================
+// Sound over HDMI (GPU_CAP_AUDIO)
+// =============================================================================
+
+// AUDIO_CONFIG (0xB0): 32000, 44100 or 48000 samples per second, 1 or 2 channels.
+// The signal turns from DVI into HDMI, so the monitor may go dark for a moment.
+// Rate 0 switches the sound off. gpu_system_config() does too.
+void gpu_audio_config(uint16_t rate, uint8_t channels);
+
+// The same with a sample buffer in VRAM instead of what the profile left over: for
+// more time between two writes. offset: a multiple of 4; bytes: 1024, 2048 ... 65536.
+void gpu_audio_config_in_vram(uint16_t rate, uint8_t channels, uint32_t offset, uint32_t bytes);
+
+// AUDIO_WRITE (0xB1): append samples to the GPU's buffer; `count` counts both
+// channels, which alternate. What does not fit is lost: ask for the state first.
+void gpu_audio_write(const int16_t *samples, uint32_t count);
+
+// GET_AUDIO_STATE (0xEC), in samples per channel. Playing starts when a quarter of
+// the capacity is queued; an underrun is when the buffer ran empty after that.
+bool gpu_audio_get_state(uint16_t *queued, uint16_t *capacity, uint32_t *underruns);
+
+// =============================================================================
 // Text
 // =============================================================================
 void gpu_render_text(int16_t x, int16_t y, uint8_t font_id, uint16_t color,
@@ -142,6 +235,11 @@ uint32_t gpu_get_vram_used(void);
 uint32_t gpu_get_sram_free(void);
 void     gpu_get_version(uint8_t *major, uint8_t *minor, uint16_t *patch);
 uint32_t gpu_get_capabilities(void);
+
+// GET_LINK_ERRORS (0xEB): transfers that arrived damaged since the GPU was
+// switched on. The commands in them were not executed. gpu_get_status() does not
+// tell reliably: the next good command replaces the error.
+uint32_t gpu_get_link_errors(void);
 
 // GET_FRAME_STATS response (8 bytes, spec §5.5)
 bool gpu_get_frame_stats(uint16_t *render_ms, uint8_t *ring_peak_pct,
@@ -297,4 +395,6 @@ void gpu_set_vm_mode(uint8_t mode);
 // that the script and its stack occupy. Returns false if there was no answer.
 bool gpu_get_vm_state(uint8_t *state, uint8_t *heap_pct);
 
-
+#ifdef __cplusplus
+}  // extern "C"
+#endif

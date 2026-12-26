@@ -61,11 +61,76 @@ bool gpu_wait_not_busy(uint32_t timeout_ms) {
 #define GPU_RESP_ACK 0xA5u
 #define GPU_RESP_NAK 0x5Au
 
+// Commands waiting to be sent, see gpu_batch_begin()
+static struct {
+    uint8_t         *buf;
+    uint32_t         size, used;
+    gpu_batch_send_t send;
+} s_batch;
+
+void gpu_batch_flush(void) {
+    if (!s_batch.buf || s_batch.used == 0) return;
+    const uint32_t len = s_batch.used;
+    s_batch.used = 0;
+    if (s_batch.send) {
+        s_batch.buf = s_batch.send(s_batch.buf, len);
+    } else {
+        gpu_wait_not_busy(0);
+        gpu_hal_cs_assert();
+        gpu_hal_spi_write(s_batch.buf, len);
+        gpu_hal_cs_deassert();
+    }
+}
+
+// Everything collected so far is with the GPU
+static void batch_sync(void) {
+    if (!s_batch.buf) return;
+    gpu_batch_flush();
+    if (s_batch.send) s_batch.send(s_batch.buf, 0);
+}
+
+void gpu_batch_begin(uint8_t *buf, uint32_t size, gpu_batch_send_t send) {
+    gpu_batch_end();
+    s_batch.buf  = buf;
+    s_batch.size = size < GPU_BATCH_MAX ? size : GPU_BATCH_MAX;
+    s_batch.used = 0;
+    s_batch.send = send;
+}
+
+void gpu_batch_end(void) {
+    batch_sync();
+    s_batch.buf = NULL;
+}
+
+// The GPU answers these, or is busy with them for long: they travel alone
+static bool travels_alone(uint8_t opcode) {
+    return opcode >= 0xE0u || opcode == GPU_OP_SYSTEM_CONFIG || opcode == GPU_OP_SOFT_RESET ||
+           opcode == GPU_OP_VRAM_ALLOC_NAMED || opcode == GPU_OP_VRAM_LOOKUP;
+}
+
 // Send one packet whose payload is `head` followed by `body` (either may be
 // empty). Small packets go out in a single SPI call; large bodies are streamed
 // from the caller's memory without copying.
 static void send_packet(uint8_t opcode, const uint8_t *head, uint32_t head_len,
                         const uint8_t *body, uint32_t body_len) {
+    const uint32_t total = 4u + head_len + body_len + 2u;
+    if (s_batch.buf && !travels_alone(opcode) && total <= s_batch.size) {
+        if (total > s_batch.size - s_batch.used) gpu_batch_flush();
+        uint8_t *p = s_batch.buf + s_batch.used;
+        p[0] = GPU_SYNC_BYTE;
+        p[1] = opcode;
+        p[2] = (uint8_t)(head_len + body_len);
+        p[3] = (uint8_t)((head_len + body_len) >> 8);
+        if (head_len) memcpy(p + 4, head, head_len);
+        if (body_len) memcpy(p + 4 + head_len, body, body_len);
+        const uint16_t c = crc16_add(0xFFFF, p + 1, total - 3u);
+        p[total - 2u] = (uint8_t)c;
+        p[total - 1u] = (uint8_t)(c >> 8);
+        s_batch.used += total;
+        return;
+    }
+    batch_sync();
+
     uint8_t  buf[4 + 64 + 2];
     uint32_t n   = 0;
     uint32_t len = head_len + body_len;
@@ -418,7 +483,16 @@ void gpu_upload_vram(uint32_t byte_offset, uint8_t rle_flag,
     // Split into chunks of at most UPLOAD_VRAM_DATA_MAX bytes. Each is a complete
     // UPLOAD_VRAM packet with its own CRC and offset, so none depends on another.
     while (byte_count > 0) {
-        uint32_t chunk = byte_count < UPLOAD_VRAM_DATA_MAX ? byte_count : UPLOAD_VRAM_DATA_MAX;
+        uint32_t most = UPLOAD_VRAM_DATA_MAX;
+        const uint32_t around = 4u + UPLOAD_VRAM_HDR_SIZE + 2u;
+        if (s_batch.buf && s_batch.size >= around + 512u) {
+            // Fill up the batch, unless there is hardly any room left (a token of
+            // compressed data has up to 512 bytes)
+            const uint32_t few = rle_flag != GPU_BLIT_RAW ? 512u : 256u;
+            if (s_batch.size - s_batch.used < around + (byte_count < few ? byte_count : few)) gpu_batch_flush();
+            most = s_batch.size - s_batch.used - around;
+        }
+        uint32_t chunk = byte_count < most ? byte_count : most;
         uint32_t vram_bytes = chunk;
         if (rle_flag != GPU_BLIT_RAW) {
             // As many whole tokens as fit, and what they unpack to
@@ -454,6 +528,107 @@ void gpu_draw_vram_sprite(int16_t x, int16_t y, uint16_t w, uint16_t h,
     p[12] = transform_flags;
     put16(p+13, (int16_t)palette_color);
     gpu_send_command(GPU_OP_DRAW_VRAM_SPRITE, p, 15);
+}
+
+// =============================================================================
+// Off-screen drawing and transparency
+// =============================================================================
+static inline void put32(uint8_t *buf, uint32_t v) {
+    buf[0] = (uint8_t)v;
+    buf[1] = (uint8_t)(v >> 8);
+    buf[2] = (uint8_t)(v >> 16);
+    buf[3] = (uint8_t)(v >> 24);
+}
+
+void gpu_set_render_target(uint32_t offset, uint16_t w, uint16_t h, uint8_t format) {
+    uint8_t p[9];
+    put32(p + 0, offset); put16(p + 4, (int16_t)w); put16(p + 6, (int16_t)h); p[8] = format;
+    gpu_send_command(GPU_OP_SET_RENDER_TARGET, p, 9);
+}
+
+void gpu_set_render_target_screen(void) {
+    gpu_send_command(GPU_OP_SET_RENDER_TARGET, NULL, 0);
+}
+
+void gpu_blend_rect(int16_t x, int16_t y, uint16_t w, uint16_t h, uint16_t color, uint8_t opacity) {
+    uint8_t p[11];
+    put16(p + 0, x); put16(p + 2, y); put16(p + 4, (int16_t)w); put16(p + 6, (int16_t)h);
+    put16(p + 8, (int16_t)color); p[10] = opacity;
+    gpu_send_command(GPU_OP_BLEND_RECT, p, 11);
+}
+
+void gpu_draw_image(const gpu_image_t *m) {
+    uint8_t p[47];
+    uint16_t stride = m->stride;
+    if (stride == 0) {
+        stride = m->format == GPU_IMAGE_A4 ? (uint16_t)((m->src_w + 1u) / 2u)
+               : m->format == GPU_IMAGE_RGB565 || m->format == GPU_IMAGE_RGB565A8 ? (uint16_t)(m->src_w * 2u) : m->src_w;
+    }
+    put16(p + 0, m->x); put16(p + 2, m->y); put16(p + 4, (int16_t)m->w); put16(p + 6, (int16_t)m->h);
+    put32(p + 8, m->offset);
+    put16(p + 12, (int16_t)m->src_w); put16(p + 14, (int16_t)m->src_h); put16(p + 16, (int16_t)stride);
+    p[18] = m->format;
+    p[19] = m->flags;
+    p[20] = m->opacity;
+    put16(p + 21, (int16_t)m->color);
+    if (m->transform) {
+        const gpu_transform_t *t = m->transform;
+        p[19] |= 0x80u;
+        put32(p + 23, (uint32_t)t->u);  put32(p + 27, (uint32_t)t->v);
+        put32(p + 31, (uint32_t)t->ux); put32(p + 35, (uint32_t)t->vx);
+        put32(p + 39, (uint32_t)t->uy); put32(p + 43, (uint32_t)t->vy);
+    }
+    gpu_send_command(GPU_OP_DRAW_IMAGE, p, m->transform ? 47 : 23);
+}
+
+void gpu_draw_glyphs(uint16_t color, uint8_t opacity, uint8_t format, const gpu_glyph_t *glyphs, uint16_t count) {
+    enum { PER_PACKET = 24 };
+    uint8_t p[4 + 10 * PER_PACKET];
+    put16(p, (int16_t)color); p[2] = opacity; p[3] = format;
+    while (count > 0) {
+        const uint16_t n = count < PER_PACKET ? count : PER_PACKET;
+        for (uint16_t i = 0; i < n; i++, glyphs++) {
+            uint8_t *g = p + 4 + 10 * i;
+            put16(g, glyphs->x); put16(g + 2, glyphs->y);
+            g[4] = glyphs->w; g[5] = glyphs->h;
+            put32(g + 6, glyphs->offset);
+        }
+        gpu_send_command(GPU_OP_DRAW_GLYPHS, p, (uint16_t)(4 + 10 * n));
+        count = (uint16_t)(count - n);
+    }
+}
+
+// =============================================================================
+// Sound
+// =============================================================================
+void gpu_audio_config(uint16_t rate, uint8_t channels) {
+    uint8_t p[3] = { (uint8_t)rate, (uint8_t)(rate >> 8), channels };
+    gpu_send_command(GPU_OP_AUDIO_CONFIG, p, 3);
+}
+
+void gpu_audio_config_in_vram(uint16_t rate, uint8_t channels, uint32_t offset, uint32_t bytes) {
+    uint8_t p[11] = { (uint8_t)rate, (uint8_t)(rate >> 8), channels };
+    put32(p + 3, offset); put32(p + 7, bytes);
+    gpu_send_command(GPU_OP_AUDIO_CONFIG, p, 11);
+}
+
+void gpu_audio_write(const int16_t *samples, uint32_t count) {
+    enum { PER_PACKET = 480 };  // fits a batch
+    while (count > 0) {
+        const uint32_t n = count < PER_PACKET ? count : PER_PACKET;
+        send_packet(GPU_OP_AUDIO_WRITE, NULL, 0, (const uint8_t *)samples, n * 2u);
+        samples += n;
+        count   -= n;
+    }
+}
+
+bool gpu_audio_get_state(uint16_t *queued, uint16_t *capacity, uint32_t *underruns) {
+    uint8_t r[8];
+    if (!gpu_query(GPU_OP_GET_AUDIO_STATE, NULL, 0, r, 8)) return false;
+    if (queued)    *queued    = (uint16_t)(r[0] | r[1] << 8);
+    if (capacity)  *capacity  = (uint16_t)(r[2] | r[3] << 8);
+    if (underruns) *underruns = (uint32_t)r[4] | ((uint32_t)r[5]<<8) | ((uint32_t)r[6]<<16) | ((uint32_t)r[7]<<24);
+    return true;
 }
 
 // =============================================================================
@@ -520,6 +695,12 @@ void gpu_get_version(uint8_t *major, uint8_t *minor, uint16_t *patch) {
 uint32_t gpu_get_capabilities(void) {
     uint8_t r[4];
     if (!gpu_query(GPU_OP_GET_CAPABILITIES, NULL, 0, r, 4)) return 0;
+    return (uint32_t)r[0] | ((uint32_t)r[1]<<8) | ((uint32_t)r[2]<<16) | ((uint32_t)r[3]<<24);
+}
+
+uint32_t gpu_get_link_errors(void) {
+    uint8_t r[4];
+    if (!gpu_query(GPU_OP_GET_LINK_ERRORS, NULL, 0, r, 4)) return 0;
     return (uint32_t)r[0] | ((uint32_t)r[1]<<8) | ((uint32_t)r[2]<<16) | ((uint32_t)r[3]<<24);
 }
 
