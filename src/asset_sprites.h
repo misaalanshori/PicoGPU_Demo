@@ -76,7 +76,7 @@ static const uint8_t spr_rocket_f0[SPRITE_ROCKET_W * SPRITE_ROCKET_H] = {
 // =============================================================================
 #define SPRITE_9PATCH_W    16
 #define SPRITE_9PATCH_H    16
-#define SPRITE_9PATCH_CORNER 4
+#define SPRITE_9PATCH_CORNER 5
 
 static const uint8_t spr_9patch[SPRITE_9PATCH_W * SPRITE_9PATCH_H] = {
     // Row 0 — top corners + top edge

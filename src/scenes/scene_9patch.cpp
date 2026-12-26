@@ -22,6 +22,8 @@ static const uint16_t CAPTURE_W = 80, CAPTURE_H = 40;
 void scene_9patch_init(void) {
     debug_log("=== SCENE 7: 9-PATCH + CAPTURE ===");
     g_captured = false;
+    gpu_set_chroma_key(COL_TRANSPARENT_8BPP);
+    gpu_enable_transparency(true);
 
     // Upload 9-patch border sprite to VRAM
     g_patch_vram = gpu_get_vram_used();
@@ -72,27 +74,27 @@ void scene_9patch_update(void) {
     gpu_draw_9patch(g_patch_vram,
                     SPRITE_9PATCH_W, SPRITE_9PATCH_H,
                     SPRITE_9PATCH_CORNER, SPRITE_9PATCH_CORNER,
-                    4, 60, pw, ph);
-    gpu_render_text(8, 67, 0, COL_WHITE, 1, "Panel B (animated)");
+                    100, 14, pw, ph);
+    gpu_render_text(106, 28, 0, COL_WHITE, 1, "Panel B");
 
     // Panel 3: full-width banner
     gpu_draw_9patch(g_patch_vram,
                     SPRITE_9PATCH_W, SPRITE_9PATCH_H,
                     SPRITE_9PATCH_CORNER, SPRITE_9PATCH_CORNER,
-                    4, 108, DISP_W - 8, 24);
-    gpu_render_text(16, 116, 0, COL_YELLOW, 1, "Full-width 9-patch banner");
+                    4, 74, DISP_W - 8, 24);
+    gpu_render_text(16, 82, 0, COL_YELLOW, 1, "Full-width 9-patch banner");
 
     // ---- CAPTURE_REGION_TO_VRAM demo ----
-    gpu_render_text(4, 138, 0, COL_YELLOW, 1, "CAPTURE_REGION:");
+    gpu_render_text(4, 106, 0, COL_YELLOW, 1, "CAPTURE_REGION:");
 
     // Draw a complex region to capture
-    gpu_rect_filled(4, 148, CAPTURE_W, CAPTURE_H, rgb332(20, 40, 80));
-    gpu_circle_filled(4 + CAPTURE_W/2, 148 + CAPTURE_H/2, 16, COL_ORANGE);
-    gpu_render_text(10, 154, 0, COL_WHITE, 1, "SOURCE");
+    gpu_rect_filled(4, 117, CAPTURE_W, CAPTURE_H, rgb332(20, 40, 80));
+    gpu_circle_filled(4 + CAPTURE_W/2, 117 + CAPTURE_H/2, 16, COL_ORANGE);
+    gpu_render_text(10, 123, 0, COL_WHITE, 1, "SOURCE");
 
     // Capture that region to VRAM (first time only)
     if (!g_captured) {
-        gpu_capture_region(4, 148, CAPTURE_W, CAPTURE_H, g_capture_vram);
+        gpu_capture_region(4, 117, CAPTURE_W, CAPTURE_H, g_capture_vram);
         uint8_t st = gpu_get_status();
         debug_log_gpu_error("capture_region", st);
         g_captured = true;
@@ -100,10 +102,10 @@ void scene_9patch_update(void) {
     }
 
     // Replay captured region at two different positions
-    gpu_render_text(4, 194, 0, COL_WHITE, 1, "Replayed from VRAM:");
-    gpu_draw_vram_sprite(4,   198, CAPTURE_W, CAPTURE_H, g_capture_vram, GPU_TRANSFORM_ROT_0, 0);
-    gpu_draw_vram_sprite(90,  198, CAPTURE_W, CAPTURE_H, g_capture_vram, GPU_TRANSFORM_HFLIP,  0);
-    gpu_draw_vram_sprite(176, 198, CAPTURE_W, CAPTURE_H, g_capture_vram, GPU_TRANSFORM_VFLIP,  0);
+    gpu_render_text(4, 166, 0, COL_YELLOW, 1, "Replayed from VRAM:");
+    gpu_draw_vram_sprite(4,   177, CAPTURE_W, CAPTURE_H, g_capture_vram, GPU_TRANSFORM_ROT_0, 0);
+    gpu_draw_vram_sprite(90,  177, CAPTURE_W, CAPTURE_H, g_capture_vram, GPU_TRANSFORM_HFLIP,  0);
+    gpu_draw_vram_sprite(176, 177, CAPTURE_W, CAPTURE_H, g_capture_vram, GPU_TRANSFORM_VFLIP,  0);
 }
 
 void scene_9patch_exit(void) {}

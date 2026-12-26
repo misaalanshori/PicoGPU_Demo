@@ -35,6 +35,8 @@ void scene_named_vram_init(void) {
     g_tested    = false;
     g_line_count = 0;
     g_results   = 0;
+    gpu_set_chroma_key(COL_TRANSPARENT_8BPP);
+    gpu_enable_transparency(true);
 
     // Skip if feature not available (use boot-time cached value — no re-query)
     if (!(g_boot_caps & GPU_CAP_NAMED_VRAM)) {

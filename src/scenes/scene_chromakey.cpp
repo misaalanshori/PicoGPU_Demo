@@ -29,9 +29,10 @@ void scene_chromakey_init(void) {
     g_ball_vram = gpu_get_vram_used();
     gpu_upload_vram(g_ball_vram, GPU_BLIT_RAW, spr_ball, sizeof(spr_ball));
 
-    // Set chroma key to default magenta
-    gpu_set_chroma_key(GPU_CHROMA_KEY_DEFAULT);
-    debug_log("Chroma key set to 0x%04X (magenta)", GPU_CHROMA_KEY_DEFAULT);
+    // The key is a colour of the active format: the default, RGB565 magenta,
+    // would be cyan on this 8bpp profile
+    gpu_set_chroma_key(COL_TRANSPARENT_8BPP);
+    debug_log("Chroma key set to 0x%02X (magenta)", COL_TRANSPARENT_8BPP);
 }
 
 // Draw a vivid background (circles, lines)
@@ -94,12 +95,12 @@ void scene_chromakey_update(void) {
 
     // Key colour readout
     char buf[32];
-    snprintf(buf, sizeof(buf), "Key=0x%04X (magenta)", GPU_CHROMA_KEY_DEFAULT);
+    snprintf(buf, sizeof(buf), "Key=0x%02X (magenta)", COL_TRANSPARENT_8BPP);
     gpu_render_text(2, DISP_DRAW_H - 18, 0, COL_GRAY_LIGHT, 1, buf);
 }
 
 void scene_chromakey_exit(void) {
     // Leave transparency enabled for subsequent scenes (sprites look better)
     gpu_enable_transparency(true);
-    gpu_set_chroma_key(GPU_CHROMA_KEY_DEFAULT);
+    gpu_set_chroma_key(COL_TRANSPARENT_8BPP);
 }
