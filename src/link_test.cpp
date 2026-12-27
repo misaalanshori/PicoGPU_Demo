@@ -10,10 +10,10 @@ extern "C" {
 #include "gpu_driver.h"
 }
 
-// 80 MHz / 40, 16, 10, 8, 6, 5, 4, 3, 2. The firmware accepts up to 40 MHz
-// (SPI_MAX_HZ); above 20 it depends on the wires.
+// 80 MHz / 40, 16, 10, 8, 6, 5, 4, 3, 2, 1. Above 20 it depends on the wires, and
+// above 40 the GPU has to know.
 static const uint32_t k_clocks[] = {
-    2000000, 5000000, 8000000, 10000000, 13333333, 16000000, 20000000, 26666666, 40000000,
+    2000000, 5000000, 8000000, 10000000, 13333333, 16000000, 20000000, 26666666, 40000000, 80000000,
 };
 static const int      k_num_clocks = sizeof(k_clocks) / sizeof(k_clocks[0]);
 static const uint32_t k_safe_hz    = 2000000;
@@ -51,6 +51,8 @@ static void fill_pattern(int n) {
 
 // Returns the number of failed probes, giving up early on a hopeless clock.
 static int probe_writes(uint32_t hz, int count, int *sent) {
+    gpu_hal_set_spi_clock(k_safe_hz, k_safe_hz);
+    gpu_set_link_clock(hz < 40000000 ? 40000000 : hz);
     gpu_hal_set_spi_clock(hz, k_safe_hz);
     int bad = 0;
     for (*sent = 0; *sent < count && bad < k_give_up; ++*sent) {
