@@ -124,6 +124,19 @@ static const Test k_more[] = {
     { "scaled to 150x150",  [] { picture(150, 150, GPU_IMAGE_RGB565, 255, 0); } },
     { "same, smooth",       [] { picture(150, 150, GPU_IMAGE_RGB565, 255, GPU_IMAGE_SMOOTH); } },
     { "turned, smooth",     turned },
+    // What an app does with a small picture of its own: the whole screen from 64x48 of it
+    { "enlarged, smooth",   [] { const gpu_image_t image = { 0, 0, (uint16_t)W, (uint16_t)H, IMAGE, 64, 48, 0, GPU_IMAGE_RGB565, GPU_IMAGE_SMOOTH, 255, 0, nullptr }; gpu_draw_image(&image); } },
+    // and LVGL with each area: into VRAM, and from there to the screen
+    { "area, dithered",     [] {
+        gpu_set_render_target(SURFACE, 320, 25, GPU_PIXEL_FORMAT_RGB565);
+        const gpu_image_t image = { 0, 0, 320, 25, IMAGE, 64, 6, 0, GPU_IMAGE_RGB565, GPU_IMAGE_SMOOTH, 255, 0, nullptr };
+        gpu_draw_image(&image);
+        gpu_set_render_target_screen();
+        gpu_set_dither_mode(2);
+        const gpu_image_t area = { 0, 20, 320, 25, SURFACE, 320, 25, 0, GPU_IMAGE_RGB565, 0, 255, 0, nullptr };
+        gpu_draw_image(&area);
+        gpu_set_dither_mode(0);
+    } },
     { "half clear 200x150", [] { gpu_blend_rect(10, 10, 200, 150, A, 128); } },
     { "sprite, mirrored",   [] { gpu_draw_vram_sprite(10, 10, 64, 64, 0, GPU_TRANSFORM_HFLIP, 0); } },
     { "sprite, turned",     [] { gpu_draw_vram_sprite(10, 10, 64, 64, 0, GPU_TRANSFORM_ROT_90, 0); } },
@@ -138,7 +151,7 @@ static const Test k_more[] = {
     } },
     { "rounded rect",       [] { gpu_rect_rounded_filled(10, 10, 200, 120, 16, A); } },
     { "triangle",           [] { gpu_triangle_filled(10, 10, 200, 40, 60, 160, B); } },
-    { "flood fill",         [] { gpu_flood_fill(1, 1, A); gpu_flood_fill(1, 1, B); } },
+    { "flood fill",         [] { gpu_rect_filled(0, 0, 200, 150, 0); gpu_circle(100, 75, 60, 3, B); gpu_flood_fill(1, 1, A); gpu_flood_fill(100, 75, B); } },
 };
 
 // Four times the same tile: a map of them is nothing special for the GPU
