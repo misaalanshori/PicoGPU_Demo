@@ -1,6 +1,8 @@
 # PicoGPU Demo
 
-A full-featured demo application for the **PicoGPU** graphics coprocessor, running on an **ESP32-S3** host connected to an **RP2350 PicoGPU** via SPI. The demo exercises every GPU feature through 18 animated scenes, with a live telemetry overlay and full serial debug output.
+A full-featured demo application for the **[PicoGPU](https://github.com/misaalanshori/PicoGPU)** graphics coprocessor, running on an **ESP32-S3** host connected to an **RP2350 PicoGPU** via SPI. The demo exercises every GPU feature through 18 animated scenes, with a live telemetry overlay and full serial debug output.
+
+For a full LVGL desktop UI (which also includes all 18 scenes of this demo in its GPU Lab), see [PicoGPU_LVGL_Demo](https://github.com/misaalanshori/PicoGPU_LVGL_Demo).
 
 ---
 
@@ -170,3 +172,14 @@ All telemetry is also printed to the serial monitor. GPU errors are named (e.g. 
 - **FPU primitives** (Bézier, gradient, Gouraud) are guarded by `GPU_CAP_FPU_PRIMITIVES`. Scene 5 displays a clear message if the firmware was built without this feature.
 - **TE wiring** is required for Scene 16. If GPIO3 is not connected to GP6, the scene draws without sync after a 50 ms timeout and logs a warning.
 - All assets (sprites, tiles, tilemap) are stored as `const` arrays in flash — no SD card or filesystem required.
+
+---
+
+## Related Repositories
+
+| Repository | Description |
+|---|---|
+| [PicoGPU](https://github.com/misaalanshori/PicoGPU) | RP2350 GPU coprocessor firmware, host SDK, and PC timing simulator |
+| [PicoGPU_LVGL_Driver](https://github.com/misaalanshori/PicoGPU_LVGL_Driver) | LVGL 9.5 display and draw driver backed by PicoGPU |
+| [PicoGPU_LVGL_Demo](https://github.com/misaalanshori/PicoGPU_LVGL_Demo) | ESP32-S3 LVGL desktop with apps, HDMI sound, web remote, and all 18 scenes in GPU Lab |
+| [pico_hdmi](https://github.com/misaalanshori/pico_hdmi) | RP2350 HSTX DVI/HDMI output library used by PicoGPU |
